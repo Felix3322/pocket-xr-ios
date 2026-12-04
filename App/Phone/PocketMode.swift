@@ -23,7 +23,8 @@ struct PocketModeView: View {
                     .accessibilityLabel("Hold to leave Pocket mode")
                     .accessibilityAddTraits(.isButton)
                     .accessibilityAction { leave() }
-                Text("Hold the lock to leave.")
+                Text("A black, locked phone screen. The glasses keep running. Hold the lock to leave.")
+                    .multilineTextAlignment(.center)
                     .font(.footnote)
                     .foregroundStyle(.white.opacity(0.25))
                 Spacer().frame(height: 60)

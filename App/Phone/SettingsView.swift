@@ -47,20 +47,16 @@ struct SettingsView: View {
                 }
                 Section {
                     VStack(alignment: .leading) {
-                        Text(String(format: L("Size: %d%%"), Int(space.tracking.newWindowScale.rounded())))
+                        Text(String(format: L("New windows size: %d %%"), Int(space.tracking.newWindowScale.rounded())))
                         Slider(value: Binding(get: { space.tracking.newWindowScale }, set: { space.setNewWindow(scale: $0) }),
                                in: SpaceSettings.newWindowScaleRange, step: 5)
                     }
                     VStack(alignment: .leading) {
-                        Text(String(format: L("Distance: %.1f m"), space.tracking.newWindowDistance))
+                        Text(String(format: L("New windows distance: %@ m"), String(format: "%.1f", space.tracking.newWindowDistance)))
                         Slider(value: Binding(get: { space.tracking.newWindowDistance }, set: { space.setNewWindow(distance: $0) }),
                                in: SpaceSettings.newWindowDistanceRange, step: 0.1)
                     }
                     Button("Reset") { space.resetNewWindow() }
-                } header: {
-                    Text("New windows")
-                } footer: {
-                    Text("New windows open at this size and distance.")
                 }
                 WallpaperSection()
                 PcScreensSection()
@@ -68,13 +64,13 @@ struct SettingsView: View {
                     Toggle("Taps on the glasses", isOn: Binding(get: { space.tracking.glassesTaps }, set: { space.setGlassesTaps($0) }))
                     if space.tracking.glassesTaps {
                         VStack(alignment: .leading) {
-                            Text(String(format: L("Tap sensitivity: %d%%"), Int(space.tracking.tapSensitivity.rounded())))
+                            Text(String(format: L("Tap sensitivity %d %%"), Int(space.tracking.tapSensitivity.rounded())))
                             Slider(value: Binding(get: { space.tracking.tapSensitivity }, set: { space.setTapSensitivity($0) }),
                                    in: GlassesTaps.sensitivityRange, step: 5)
                         }
                     }
                 } footer: {
-                    Text("Tap the glasses' frame twice to recenter, three times to open or close the apps. Needs head tracking from the glasses.")
+                    Text("Tap the glasses' frame twice to recentre, three times to open or close the launcher. Not yet tried with glasses.")
                 }
                 Section("Glasses") {
                     Button("Glasses setup check") { showCheck = true }

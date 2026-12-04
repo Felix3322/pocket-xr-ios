@@ -171,17 +171,17 @@ struct ButtonsGuideView: View {
     @Environment(\.dismiss) private var dismiss
 
     static let rows: [(symbol: String, title: String, text: String)] = [
-        ("hand.point.up.left", "Trackpad", "One finger moves the pointer, a tap clicks, two fingers scroll, a pinch resizes. Three fingers swipe between windows."),
-        ("square.grid.2x2", "Apps", "Opens or closes the launcher: sites, search and PC screens."),
-        ("switch.2", "Control", "Opens the Control Center: arrange, lock, Steady mode, Record and layouts."),
-        ("keyboard", "Keyboard", "Types into the window under the pointer."),
-        ("chevron.backward", "Back", "Goes back a page in the window under the pointer."),
-        ("scope", "Recentre", "Brings the windows in front of where you look."),
+        ("hand.point.up.left", "Trackpad", "Slide to move the dot, tap to click"),
+        ("square.grid.2x2", "Apps", "Open or close the launcher: sites, search and PC screens"),
+        ("switch.2", "Control", "Open the Control Center: arrange, Steady mode, Record and layouts"),
+        ("keyboard", "Keyboard", "Type into the window"),
+        ("chevron.backward", "Back", "Back in the window you point at"),
+        ("scope", "Recentre", "Bring everything in front of you"),
         ("arrow.up.and.down.and.arrow.left.and.right", "Move", "Drag to move the window. Tap to finish."),
         ("arrow.up.left.and.arrow.down.right", "Resize", "Drag to resize the window. Tap to finish."),
         ("square.3.layers.3d", "Depth", "Drag up to push the window back, down to pull it closer. Tap to finish."),
-        ("lock.open", "Lock", "Holds every window where it is. Clicks and typing still work."),
-        ("dot.radiowaves.up.forward", "Pointer", "Aim the phone like a laser to move the pointer."),
+        ("lock.open", "Lock", "Lock the windows in place"),
+        ("dot.radiowaves.up.forward", "Pointer", "Aim the phone to move the dot"),
     ]
 
     var body: some View {
