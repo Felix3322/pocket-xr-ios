@@ -184,9 +184,12 @@ final class SpaceView: UIView {
         for w in sorted {
             guard let h = hosts[w.id] else { continue }
             h.isActiveWindow = w.id == focused
-            // Android 1.6.53: a window nearer than the open launcher fades out.
-            let alpha: Float = faded.contains(w.id) ? 0 : 1
-            if h.layer.opacity != alpha {
+            // Android 1.6.53: a window nearer than the open launcher fades out. Immersive fades the others itself.
+            let immersive = SpaceController.shared.immersive.active
+            let alpha: Float = faded.contains(w.id) ? 0 : (immersive ? SpaceController.shared.immersiveAlpha(w.id) : 1)
+            if immersive {
+                if h.layer.opacity != alpha { h.layer.opacity = alpha }
+            } else if h.layer.opacity != alpha {
                 CATransaction.begin()
                 CATransaction.setDisableActions(false)
                 CATransaction.setAnimationDuration(0.25)

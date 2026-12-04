@@ -11,6 +11,7 @@ struct PhoneHome: View {
     @State private var showSettings = UserDefaults.standard.bool(forKey: "PXRShowSettings")
     @State private var showTour = !UserDefaults.standard.bool(forKey: "tour.seen") && !UserDefaults.standard.bool(forKey: "PXRDemo")
     @State private var showGuide = false
+    @State private var pocket = false
 
     var body: some View {
         VStack(spacing: 10) {
@@ -20,6 +21,10 @@ struct PhoneHome: View {
                 Text(statusLine).font(.caption).foregroundStyle(.secondary)
                 if space.recording { Image(systemName: "record.circle.fill").foregroundStyle(.red).accessibilityLabel("Recording") }
                 if space.steady { Text("Steady").font(.caption.bold()).foregroundStyle(Color.accentColor) }
+                if space.onGlasses {
+                    Button { pocket = true } label: { Image(systemName: "iphone.slash") }
+                        .accessibilityLabel("Pocket mode")
+                }
                 Button { showSettings = true } label: { Image(systemName: "gearshape") }
                     .accessibilityLabel("Settings")
             }
@@ -60,6 +65,7 @@ struct PhoneHome: View {
         .sheet(isPresented: $showSettings) { SettingsView().environmentObject(model) }
         .sheet(isPresented: $showTour) { TourView() }
         .sheet(isPresented: $showGuide) { ButtonsGuideView() }
+        .fullScreenCover(isPresented: $pocket) { PocketModeView() }
         .onChange(of: space.onGlasses) { _, on in
             // Android 1.6.38: the first time the trackpad is used with the Space up, it shows what each button does.
             if on, !showTour, !UserDefaults.standard.bool(forKey: ButtonsGuideView.seenKey), !UserDefaults.standard.bool(forKey: "PXRDemo") {

@@ -175,3 +175,44 @@ func windowChecks() {
     let over = p.keep(inside: SpaceAim(yawDeg: 0, pitchDeg: 0), halfWidthDeg: 6, halfHeightDeg: 20)
     check(near(p.aim.yawDeg, -4) && near(over.yawDeg, -6), "kept inside, overshoot reported")
 }
+
+/// Android 0.5.24 Fit video and 0.5.37 to 1.6.63 Immersive, flat on iOS.
+func immersiveChecks() {
+    let bar = 56.0
+    let l = VideoFit.layout(barHeight: bar)
+    check(l.width == 924 && l.height == 520 + bar, "Fit video gives the page a phone's width at 16:9 (\(l.width)x\(l.height))")
+    let tall = SpaceWindow(kind: .web(url: "v"), title: "v", widthDeg: 30, layoutWidth: 1280, layoutHeight: 800)
+    let fitted = VideoFit.widthKeepingHeight(tall, aspect: l.width / l.height)
+    var after = tall
+    after.widthDeg = fitted
+    after.layoutWidth = l.width
+    after.layoutHeight = l.height
+    check(near(after.heightDeg, tall.heightDeg, 0.01), "Fit video keeps the window's height")
+
+    // A 16:9 window in a 52.2 by 30.8 degree view: its own shape, 90 % of the view's height.
+    let hero = SpaceWindow(kind: .web(url: "a"), title: "a", yawDeg: 30, pitchDeg: -5, widthDeg: 30, layoutWidth: 1600, layoutHeight: 900)
+    let c = ImmersiveMode.cinema(hero, gazeYawDeg: 10, viewWDeg: 52.2, viewHDeg: 30.8)
+    let roomTan = tan(0.9 * 30.8 * .pi / 360)
+    check(c.layoutWidth == 1600 && c.layoutHeight == 900, "a 16:9 window keeps its shape")
+    check(near(tan(c.heightDeg * .pi / 360), roomTan, 1e-6) || c.widthDeg <= 0.9 * 52.2 + 1e-6, "it fits in 90 % of the view")
+    check(c.yawDeg == 10 && c.pitchDeg == -5 && c.distance == ImmersiveMode.cinemaDistance, "ahead of the gaze, at its own height, 5 m away")
+    let phoneShaped = SpaceWindow(kind: .web(url: "b"), title: "b", widthDeg: 20, layoutWidth: 600, layoutHeight: 1000)
+    let r = ImmersiveMode.cinema(phoneShaped, gazeYawDeg: 0, viewWDeg: 52.2, viewHDeg: 30.8)
+    let viewAspect = tan(52.2 * .pi / 360) / tan(30.8 * .pi / 360)
+    check(abs(r.aspect - viewAspect) < 0.01, "a tall window takes the view's shape (\(r.aspect))")
+
+    // Entering: the others fade and step back; leaving puts everything back.
+    let other = SpaceWindow(kind: .web(url: "o"), title: "o", yawDeg: -40, widthDeg: 30, distance: 1.4, layoutWidth: 1280, layoutHeight: 800)
+    var m = ImmersiveMode()
+    var ws = [hero, other]
+    check(m.enter(ws, heroId: hero.id, gazeYawDeg: 10, viewWDeg: 52.2, viewHDeg: 30.8, now: 0), "Immersive starts")
+    var t = 0.0
+    while m.phase != .on, t < 5 { t += 1.0 / 60; if let s = m.step(ws, now: t) { ws = s.windows } }
+    check(m.phase == .on && m.alpha(other.id, now: t) == 0 && m.hidden(now: t) == [other.id], "the other window is gone and takes no presses")
+    check(near(ws[0].widthDeg, c.widthDeg, 1e-9) && near(ws[1].distance, 1.4 * ImmersiveMode.recede, 1e-9), "the movie screen is up, the other stepped back")
+    check(m.home(ws)[0].widthDeg == hero.widthDeg && m.home(ws)[1].distance == 1.4, "saved as it was before")
+    m.exit(now: t)
+    let t0 = t
+    while m.active, t < t0 + 5 { t += 1.0 / 60; if let s = m.step(ws, now: t) { ws = s.windows } }
+    check(!m.active && near(ws[0].widthDeg, hero.widthDeg, 1e-9) && near(ws[0].yawDeg, 30, 1e-9) && near(ws[1].distance, 1.4, 1e-9), "leaving puts every window back")
+}

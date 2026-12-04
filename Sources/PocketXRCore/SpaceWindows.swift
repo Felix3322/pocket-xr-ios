@@ -133,7 +133,7 @@ public struct SpaceWindows: Codable, Equatable, Sendable {
     /// A PC screen's picture area, points (16:9 at the usual stream size's shape).
     public static let pcWidth = 1600.0
     public static let pcHeight = 900.0
-    /// At most three PC screens, as on the other platforms: one host instance each.
+    /// At most six PC screens, as on Android since 1.6.20: one host instance each.
     public static let pcScreens = 6
     /// Two windows' facing edges closer than this snap together, degrees.
     public static let snapDeg = 3.0
@@ -148,6 +148,10 @@ public struct SpaceWindows: Codable, Equatable, Sendable {
     public var focused: UUID?
     /// Lock screens: nothing moves or resizes; clicks, scrolls and typing still reach the windows.
     public var locked = false
+    /// Windows that take no presses for now (Immersive's faded ones); not saved.
+    public var hidden: Set<UUID> = []
+
+    enum CodingKeys: String, CodingKey { case windows, focused, locked }
 
     public init() {}
 
@@ -365,7 +369,7 @@ public struct SpaceWindows: Codable, Equatable, Sendable {
     public func hit(_ aim: SpaceAim) -> SpaceHit? {
         let d = aim.direction
         var best: SpaceHit?
-        let gone = faded
+        let gone = faded.union(hidden)
         for w in windows where !gone.contains(w.id) {
             guard let h = PanelCurve.intersect(w.placement, direction: d), abs(h.x) <= 0.5, abs(h.y) <= 0.5 else { continue }
             if h.t < (best?.distance ?? .infinity) {

@@ -176,6 +176,7 @@ final class SpaceController: ObservableObject {
             lookYawDeg = SpaceAim.wrap(lookYawDeg + over.yawDeg)
             lookPitchDeg = min(max(lookPitchDeg + over.pitchDeg, -60), 60)
         }
+        stepImmersive(now: now)
         hover = space.hit(pointer.aim)
         pointerDistance = hover?.distance ?? SpaceLayout.defaultDistance
         if pointerMoved, let h = hover, now - lastHoverSent > 0.05, let host = hosts[h.id] {
@@ -312,6 +313,90 @@ final class SpaceController: ObservableObject {
         }
         changed()
     }
+
+    // MARK: Fit video and Immersive
+
+    /// Fit video's windows, and the shape each had before (Android 0.5.24).
+    private var fitBefore = [UUID: (widthDeg: Double, layoutWidth: Double, layoutHeight: Double)]()
+    private static let fitSitesKey = "fitVideo.sites"
+
+    /// Fit video on or off for a web window: 16:9 at its height with a phone's width of page, remembered for the site.
+    func fitVideo(_ id: UUID, on wanted: Bool? = nil, remember: Bool = true) {
+        guard !space.locked, let w = space.window(id), case .web(let url) = w.kind, let i = space.index(id) else { return }
+        let site = URL(string: url)?.host ?? url
+        let on = wanted ?? (fitBefore[id] == nil)
+        if on {
+            if fitBefore[id] == nil { fitBefore[id] = (w.widthDeg, w.layoutWidth, w.layoutHeight) }
+            let l = VideoFit.layout(barHeight: Double(WindowHost.barHeight))
+            space.windows[i].widthDeg = VideoFit.widthKeepingHeight(w, aspect: l.width / l.height)
+            space.windows[i].layoutWidth = l.width
+            space.windows[i].layoutHeight = l.height
+        } else {
+            let b = fitBefore[id] ?? (w.widthDeg, SpaceWindows.webWidth, SpaceWindows.webHeight)
+            fitBefore[id] = nil
+            space.windows[i].widthDeg = b.widthDeg
+            space.windows[i].layoutWidth = b.layoutWidth
+            space.windows[i].layoutHeight = b.layoutHeight
+        }
+        if let n = space.window(id), let host = hosts[id] {
+            host.bounds = CGRect(x: 0, y: 0, width: n.layoutWidth, height: n.layoutHeight)
+        }
+        if remember {
+            var sites = Set(UserDefaults.standard.stringArray(forKey: Self.fitSitesKey) ?? [])
+            if on { sites.insert(site) } else { sites.remove(site) }
+            UserDefaults.standard.set(Array(sites).sorted(), forKey: Self.fitSitesKey)
+            notice(L(on ? "Fit video: 16:9, phone layout" : "Fit video off"))
+        }
+        AppLog.line(String(format: "space: Fit video %@ for %@, the window %.1f degrees wide at %.0fx%.0f", on ? "on" : "off", site,
+                           space.windows[i].widthDeg, space.windows[i].layoutWidth, space.windows[i].layoutHeight))
+        changed()
+    }
+
+    /// A site Fit video was left on for opens fitted again.
+    private func fitIfRemembered(_ id: UUID) {
+        guard let w = space.window(id), case .web(let url) = w.kind, let site = URL(string: url)?.host,
+              (UserDefaults.standard.stringArray(forKey: Self.fitSitesKey) ?? []).contains(site) else { return }
+        fitVideo(id, on: true, remember: false)
+    }
+
+    /// Immersive (Android 0.5.37 to 1.6.63): the window a movie screen ahead, the others gone until pressed again.
+    private(set) var immersive = ImmersiveMode()
+
+    func toggleImmersive(_ id: UUID) {
+        let now = CACurrentMediaTime()
+        if immersive.active {
+            immersive.exit(now: now)
+            AppLog.line("space: Immersive off")
+            return
+        }
+        let (hx, hy) = view.halfFovDeg
+        guard immersive.enter(space.windows, heroId: id, gazeYawDeg: viewAim.yawDeg, viewWDeg: 2 * hx, viewHDeg: 2 * hy, now: now) else { return }
+        space.focus(id)
+        if let c = immersive.step(space.windows, now: now)?.windows.first(where: { $0.id == id }) {
+            AppLog.line(String(format: "space: Immersive on, the window %.1f degrees wide at %.1f m, %.0fx%.0f, in a %.1f by %.1f degree view",
+                               c.widthDeg, ImmersiveMode.cinemaDistance, c.layoutWidth, c.layoutHeight, 2 * hx, 2 * hy))
+        }
+    }
+
+    private func stepImmersive(now: Double) {
+        guard immersive.active else {
+            if !space.hidden.isEmpty { space.hidden = [] }
+            return
+        }
+        if let s = immersive.step(space.windows, now: now) {
+            for w in s.windows {
+                if let old = space.window(w.id), old.layoutWidth != w.layoutWidth || old.layoutHeight != w.layoutHeight, let host = hosts[w.id] {
+                    host.bounds = CGRect(x: 0, y: 0, width: w.layoutWidth, height: w.layoutHeight)
+                }
+            }
+            space.windows = s.windows
+            if s.done { changed() }
+        }
+        space.hidden = immersive.hidden(now: now)
+    }
+
+    /// How visible a window is under Immersive, 0 to 1.
+    func immersiveAlpha(_ id: UUID) -> Float { Float(immersive.alpha(id, now: CACurrentMediaTime())) }
 
     /// The focused web window, for the Control Center's This window row.
     var focusedWeb: SpaceWindow? {
@@ -458,13 +543,14 @@ final class SpaceController: ObservableObject {
             return nil
         }
         makeHost(w)
+        fitIfRemembered(w.id)
         // 0.1.2: without head tracking the view turns to it (a new window can land beside the others, out of sight).
         bringFocusedIntoView()
         changed()
         return w.id
     }
 
-    /// Opens the next PC screen (up to three), in front.
+    /// Opens the next PC screen (up to six), in front.
     @discardableResult
     func openPcScreen() -> UUID? {
         guard let slot = space.freePcSlot() else { return nil }
@@ -563,6 +649,8 @@ final class SpaceController: ObservableObject {
     }
 
     func close(_ id: UUID) {
+        if immersive.heroId == id { immersive.exit(now: CACurrentMediaTime()) }
+        fitBefore[id] = nil
         (hosts[id]?.content as? PcScreenContent)?.close()
         space.close(id)
         hosts[id]?.removeFromSuperview()
@@ -596,7 +684,8 @@ final class SpaceController: ObservableObject {
 
     func savePreset() {
         var s = space
-        s.windows = s.windows.filter { $0.kind != .controlCenter }
+        // Immersive's windows are saved where they were before it (Android 1.6.63).
+        s.windows = immersive.home(s.windows).filter { $0.kind != .controlCenter }
         let name = "Layout \(presets.count + 1)"
         presets.insert(SavedLayout(name: name, space: s), at: 0)
         if presets.count > 6 { presets.removeLast() }
@@ -676,6 +765,8 @@ final class SpaceController: ObservableObject {
                 web.setDesktop(space.windows[i].desktop)
             }
         case "snap": space.snap(id)
+        case "fit": fitVideo(id)
+        case "immersive": toggleImmersive(id); return
         case "close": close(id); return
         default: break
         }

@@ -66,6 +66,7 @@ final class WindowHost: UIView {
             bar.addArrangedSubview(key("chevron.backward", "Back", "back"))
             bar.addArrangedSubview(key("arrow.clockwise", "Reload", "reload"))
             bar.addArrangedSubview(key("rectangle.expand.vertical", "Wide view", "wide"))
+            bar.addArrangedSubview(key("play.rectangle", "Fit video", "fit"))
         }
         titleLabel.textColor = UIColor.white.withAlphaComponent(0.64)
         titleLabel.font = .systemFont(ofSize: 20, weight: .medium)
@@ -77,6 +78,7 @@ final class WindowHost: UIView {
         lockBadge.isHidden = true
         bar.addArrangedSubview(lockBadge)
         bar.addArrangedSubview(key("square.split.2x1", "Snap", "snap"))
+        bar.addArrangedSubview(key("film", "Immersive", "immersive"))
         bar.addArrangedSubview(key("xmark", "Close", "close"))
         updateRim()
     }
