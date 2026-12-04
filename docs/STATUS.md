@@ -151,7 +151,9 @@ What came over, item by item, is in docs/ANDROID-SYNC.md. In CI the core checks 
 cache version, brightness and picture width limits, the panorama test, a level horizon after a tilted recenter), Fit
 video and Immersive (sizes, fade, the movie screen at 5 m in 90 % of the view, the way back), six PC screens (their
 ports, sizes, Its own, a used host refused, the Tailscale tip) and the head pitch rules of 1.6.28 to 1.6.41. The app
-builds for devices and runs in the Simulator. **Nothing of 0.2.0 has been tried on a device.** Not yet known there:
+builds for devices and runs in the Simulator (CI run 47390915675). Uploaded to App Store Connect as 0.2.0 build 5
+(TestFlight run 47394558502, 4 Dec 2026, from feature/android-1663 at 7988b79); Apple's processing not yet seen.
+**Nothing of 0.2.0 has been tried on a device.** Not yet known there:
 
 - The wallpaper's speed on the glasses (it is drawn with Metal each frame the head moves).
 - Whether the glasses' picture stays with Pocket mode's black screen at the lowest brightness.
