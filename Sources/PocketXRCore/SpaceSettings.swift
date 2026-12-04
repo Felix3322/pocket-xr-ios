@@ -212,7 +212,7 @@ public struct SpaceSettings: Codable, Equatable, Sendable {
     // Head tracking
     public var headTracking = true
     public var trackingMode = TrackingMode.bodyAnchor
-    /// Recentre with the head more than 15 degrees up or down puts the screens where you look.
+    /// Recentre puts the screens where you look, up or down too (Android 1.6.28).
     public var recentreFollowsTilt = true
     public var drawSmoothing = true
     public var stillLock = true

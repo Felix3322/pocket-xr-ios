@@ -105,7 +105,9 @@ struct SetupCheckView: View {
                 Section {
                     Picker("Your glasses", selection: Binding(get: { glasses }, set: { pick($0) })) {
                         Text("XREAL Aura").tag("aura")
-                        Text("XREAL One, One Pro, 1S").tag("one")
+                        Text("XREAL One or 1S").tag("one")
+                        Text("XREAL One Pro").tag("onepro")
+                        Text("XREAL One Pro+").tag("oneproplus")
                         Text("XREAL Air family").tag("air")
                         Text("VITURE Beast").tag("beast")
                         Text("Other glasses").tag("other")
@@ -129,8 +131,8 @@ struct SetupCheckView: View {
     /// 0.1.1: picking the Aura or the One sets the sensor axes too, and is kept.
     private func pick(_ g: String) {
         glasses = g
-        if g == "one" { Probe.shared.setAxes(.one, picked: true) }
-        if g == "aura" { Probe.shared.setAxes(.aura, picked: true) }
+        if GlassesChoice.oneFamily.contains(g) { Probe.shared.setAxes(.one, picked: true, model: g) }
+        if g == "aura" { Probe.shared.setAxes(.aura, picked: true, model: g) }
     }
 
     private var steps: [String] {
@@ -138,7 +140,7 @@ struct SetupCheckView: View {
         case "aura":
             return ["Nothing to set on the glasses: Pocket XR sets the Aura's display itself, when iOS lets it reach the glasses' USB link.",
                     "Head tracking needs that link. If the line above says no head tracking, use Steady mode: the glasses hold the picture."]
-        case "one":
+        case "one", "onepro", "oneproplus":
             return ["Press X on the glasses once and pick Follow mode, not Anchor.",
                     "Press X twice for the glasses' menu: Spatial Screen, Stabilizer, off.",
                     "Without head tracking on this iPhone, use Anchor mode instead and turn on Steady mode in Pocket XR: the glasses hold the picture."]

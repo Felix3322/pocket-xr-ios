@@ -35,6 +35,10 @@ final class SpaceView: UIView {
     private let pointerRing = CALayer()
     private var hosts = [UUID: WindowHost]()
     private var order = [UUID]()
+    /// One line notices in the middle of the view (Android's GlassesNotice), kept inside the view on glasses with a
+    /// smaller one (Android 1.6.35).
+    private let noticeLabel = PaddedLabel()
+    private var noticeTimer: Timer?
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -60,6 +64,38 @@ final class SpaceView: UIView {
         eye.layer.addSublayer(pointerLayer)
         pointerRing.zPosition = 1000
         pointerLayer.zPosition = 1001
+        noticeLabel.numberOfLines = 0
+        noticeLabel.textAlignment = .center
+        noticeLabel.textColor = .white
+        noticeLabel.font = .systemFont(ofSize: 26, weight: .semibold)
+        noticeLabel.backgroundColor = UIColor(red: 0.10, green: 0.11, blue: 0.14, alpha: 0.92)
+        noticeLabel.layer.cornerRadius = 18
+        noticeLabel.layer.masksToBounds = true
+        noticeLabel.layer.zPosition = 2000
+        noticeLabel.isHidden = true
+        eye.addSubview(noticeLabel)
+    }
+
+    /// Shows [text] in the middle of the view for [seconds].
+    func notice(_ text: String, seconds: Double = 4) {
+        noticeLabel.text = text
+        noticeLabel.isHidden = false
+        layoutNotice()
+        eye.bringSubviewToFront(noticeLabel)
+        noticeTimer?.invalidate()
+        noticeTimer = Timer.scheduledTimer(withTimeInterval: seconds, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated { self?.noticeLabel.isHidden = true }
+        }
+        AppLog.line("space: notice: \(text)")
+    }
+
+    private func layoutNotice() {
+        let b = eye.bounds
+        let maxW = min(b.width * 0.7, 900)
+        let fit = noticeLabel.sizeThatFits(CGSize(width: maxW, height: b.height * 0.5))
+        noticeLabel.bounds = CGRect(x: 0, y: 0, width: min(maxW, fit.width), height: min(b.height * 0.5, fit.height))
+        // A little below the middle, never past the view's middle 60 % (Android 1.6.35).
+        noticeLabel.center = CGPoint(x: b.midX, y: b.midY + b.height * 0.12)
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
@@ -70,6 +106,7 @@ final class SpaceView: UIView {
         if sbs != sideBySide { AppLog.line("space: \(sbs ? "side by side" : "one picture") at \(Int(bounds.width))x\(Int(bounds.height))") }
         sideBySide = sbs
         eye.frame = sbs ? CGRect(x: 0, y: 0, width: bounds.width / 2, height: bounds.height) : bounds
+        if !noticeLabel.isHidden { layoutNotice() }
         if let r = layer as? CAReplicatorLayer {
             r.instanceCount = sbs ? 2 : 1
             r.instanceTransform = CATransform3DMakeTranslation(bounds.width / 2, 0, 0)
@@ -179,5 +216,17 @@ final class SpaceView: UIView {
             pointerRing.opacity = hovering ? 1 : 0.55
         }
         CATransaction.commit()
+    }
+}
+
+/// A label with room round its text, for notices.
+final class PaddedLabel: UILabel {
+    var inset = UIEdgeInsets(top: 16, left: 26, bottom: 16, right: 26)
+
+    override func drawText(in rect: CGRect) { super.drawText(in: rect.inset(by: inset)) }
+
+    override func sizeThatFits(_ size: CGSize) -> CGSize {
+        let inner = super.sizeThatFits(CGSize(width: size.width - inset.left - inset.right, height: size.height))
+        return CGSize(width: inner.width + inset.left + inset.right, height: inner.height + inset.top + inset.bottom)
     }
 }

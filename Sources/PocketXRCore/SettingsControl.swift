@@ -33,6 +33,9 @@ public final class SettingsControl: @unchecked Sendable {
         public var spaceFollow: Bool?
         /// Something the user has to do in the glasses' own menu for Steady mode (6DoF on the One series), else nil.
         public var steadyNote: String?
+        /// Android 1.6.29: Steady mode was ended because these glasses restart when Ultrawide is turned on and come back
+        /// without it; the app turns its switch off and forgets it. Counts up each time, so each one is seen once.
+        public var steadyNotKept = 0
         public init() {}
     }
 
@@ -89,6 +92,13 @@ public final class SettingsControl: @unchecked Sendable {
     /// The glasses refused or never answered the screen size on this link: not asked again, nothing there to change.
     private var sizeUnanswered = false
     private var sizeSilent = 0
+    /// Android 1.6.29: when Pocket XR last turned Ultrawide on (Steady mode on, or put back after a re-plug), until it
+    /// holds on a settled link (SteadyPlan.replugLoop).
+    private var lastPutBackAt: Date?
+    /// Android 1.6.38: when Steady mode was last turned off, and how many times Ultrawide was turned off again since
+    /// (a turn on that the glasses took late, after the off).
+    private var steadyOffAt: Date?
+    private var lateUltrawideFixes = 0
 
     /// The app's "3D side by side" setting.
     public var want3D: @Sendable () -> Bool = { true }
@@ -183,6 +193,7 @@ public final class SettingsControl: @unchecked Sendable {
                         // No follow and no 3D ask while Steady mode is held: either takes the Aura out of Ultrawide.
                         keepSteady()
                     } else {
+                        keepUltrawideOff()
                         keepFollow()
                         keep3D()
                     }
@@ -356,6 +367,12 @@ public final class SettingsControl: @unchecked Sendable {
         if steadyWanted {
             // A new link in Steady mode (the glasses came back from a re-plug, perhaps without Ultrawide): Steady mode is
             // put back, and none of the settings for normal tracking below may fight it.
+            if read().ultrawide == 0, SteadyPlan.replugLoop(nowS: Date().timeIntervalSinceReferenceDate,
+                                                            lastPutBackS: lastPutBackAt?.timeIntervalSinceReferenceDate) {
+                endSteadyRestartLoop()
+                return
+            }
+            lastPutBackAt = Date()
             enterSteady(fromUser: false)
             return
         }
@@ -450,6 +467,11 @@ public final class SettingsControl: @unchecked Sendable {
         steadyUsed = true
         let first = !steadyWanted
         if first || fromUser { steadySix = steadySixDof() && glasses.sixDofCapable }
+        if fromUser {
+            lastPutBackAt = Date()
+            steadyOffAt = nil
+            lateUltrawideFixes = 0
+        }
         if first {
             // What was there before, so leaving puts it back.
             let st = read()
@@ -507,6 +529,11 @@ public final class SettingsControl: @unchecked Sendable {
         steadyWanted = false
         steadyHeld = false
         state.steady = false
+        lastPutBackAt = nil
+        if !quitting {
+            steadyOffAt = Date()
+            lateUltrawideFixes = 0
+        }
         state.steadyNote = (steadySix && !glasses.appAnchor && !quitting) ? SteadyPlan.turnOff6DoF : nil
         if weChangedSize, let b = was, b.ultrawide != 1,
            let old = SteadyPlan.sizeToPutBack(before: b.size, now: st.sizeFactor) {
@@ -612,7 +639,11 @@ public final class SettingsControl: @unchecked Sendable {
         lastFollowCheck = Date()
         guard steadyHeld, let l = link, !l.closed else { return }
         guard let uw = l.get(ControlWire.ultrawideGet)?.flag else { return }
-        if uw == 1 { return }
+        if uw == 1 {
+            // Ultrawide held on a settled link, so the last put-back worked (Android 1.6.29).
+            if lastPutBackAt != nil, Date().timeIntervalSince(linkOpenedAt) >= SteadyPlan.replugS { lastPutBackAt = nil }
+            return
+        }
         state.ultrawide = uw
         let now = Date()
         let what = SteadyPlan.dropped(nowS: now.timeIntervalSinceReferenceDate,
@@ -624,8 +655,13 @@ public final class SettingsControl: @unchecked Sendable {
         publish()
         switch what {
         case .replug:
-            plog("settings: Steady mode: the glasses came back from a re-plug without Ultrawide; putting Steady mode back")
-            enterSteady(fromUser: false)
+            if SteadyPlan.replugLoop(nowS: now.timeIntervalSinceReferenceDate, lastPutBackS: lastPutBackAt?.timeIntervalSinceReferenceDate) {
+                endSteadyRestartLoop()
+            } else {
+                plog("settings: Steady mode: the glasses came back from a re-plug without Ultrawide; putting Steady mode back")
+                lastPutBackAt = now
+                enterSteady(fromUser: false)
+            }
         case .backIn:
             plog("settings: Steady mode: the glasses left Ultrawide by themselves (their button?); putting it back")
             enterSteady(fromUser: false)
@@ -635,6 +671,42 @@ public final class SettingsControl: @unchecked Sendable {
         }
         state.busy = false
         publish()
+    }
+
+    /// Android 1.6.29 (an XREAL 1S on firmware 2.10: Ultrawide on made the glasses restart, and they came back without
+    /// it, every time): coming back from a re-plug without Ultrawide soon after Pocket XR turned it on is that loop.
+    /// Steady mode ends, the glasses are left as they came back, and the app forgets Steady mode (steadyNotKept).
+    private func endSteadyRestartLoop() {
+        let since = lastPutBackAt.map { Int(Date().timeIntervalSince($0)) } ?? 0
+        plog("settings: Steady mode: the glasses came back from a re-plug without Ultrawide \(since) s after Pocket XR last turned it on; they restart when it is turned on, so Steady mode ends and is not remembered")
+        lastPutBackAt = nil
+        steadyWanted = false
+        steadyHeld = false
+        before = nil
+        weChangedSize = false
+        state.steady = false
+        state.steadyNotKept += 1
+        publish()
+    }
+
+    /// Android 1.6.38 (Steady mode on, then off 1.4 s later; the on was taken 14 s later, after the display re-plugged,
+    /// and the glasses stayed in Ultrawide with Steady mode off, so nothing showed): Ultrawide seen on within 30 s of
+    /// Steady mode going off is turned off again, at most twice, so the glasses' own Ultrawide is left alone after.
+    private func keepUltrawideOff() {
+        guard let offAt = steadyOffAt, let l = link, !l.closed else { return }
+        guard let uw = l.get(ControlWire.ultrawideGet)?.flag, uw == 1 else { return }
+        let since = Date().timeIntervalSince(offAt)
+        guard since < SteadyPlan.lateUltrawideS, lateUltrawideFixes < SteadyPlan.lateUltrawideFixes else {
+            steadyOffAt = nil
+            return
+        }
+        lateUltrawideFixes += 1
+        plog("settings: Steady mode: the glasses went into Ultrawide \(Int(since)) s after Steady mode was turned off (the turn on was taken late): turning it off again (\(lateUltrawideFixes) of \(SteadyPlan.lateUltrawideFixes))")
+        if l.get(ControlWire.anchorGet)?.flag == 1 {
+            setAndCheck("Spatial Anchor off (late Steady mode on)", get: ControlWire.anchorGet, want: 0) { try ControlWire.anchorSetFrame($0, on: false) }
+        }
+        setAndCheck("Ultrawide off (late Steady mode on)", get: ControlWire.ultrawideGet, want: 0) { try ControlWire.ultrawideSetFrame($0, on: false) }
+        state.ultrawide = read().ultrawide
     }
 
     /// The glasses' own recentre of their Ultrawide canvas. It has no value to read back; its answer is logged.
@@ -715,6 +787,18 @@ public enum SteadyPlan {
     public static let secondDropS = 30.0
     /// Ultrawide seen off within this long of a new link is the glasses coming back from a re-plug, not their button.
     public static let replugS = 15.0
+    /// Android 1.6.29: coming back from a re-plug without Ultrawide within this long of Pocket XR turning it on is a
+    /// restart loop (the tester's 1S: 30 to 125 s between them; the Aura comes back in Ultrawide and holds it).
+    public static let replugLoopS = 180.0
+    /// Android 1.6.38: Ultrawide seen on this soon after Steady mode went off is a late turn on.
+    public static let lateUltrawideS = 30.0
+    public static let lateUltrawideFixes = 2
+    public static let notKept = "Steady mode is off: these glasses restart when Ultrawide is turned on and come back without it"
+
+    public static func replugLoop(nowS: Double, lastPutBackS: Double?) -> Bool {
+        guard let last = lastPutBackS else { return false }
+        return nowS - last >= 0 && nowS - last < replugLoopS
+    }
 
     public static let turnOn6DoF = "Steady mode in 6DoF: turn on 6DoF in your glasses' menu (Spatial Display) so the screen stays put as you move"
     public static let turnOff6DoF = "Steady mode is off: turn 6DoF off again in your glasses' menu, and use Follow mode with Stabilizer off"

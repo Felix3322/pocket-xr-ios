@@ -57,8 +57,8 @@ public final class HeadFusion: @unchecked Sendable {
     static let restGain = 0.5
     static let firstRecentreS = 5.0
     /// A recentre that follows the head's tilt takes its pitch as straight ahead only past this, degrees (Pocket XR's
-    /// FusionSettings.recentreTiltMinDeg).
-    public static let recentreTiltMinDeg = 15.0
+    /// FusionSettings.recentreTiltMinDeg). Android 1.6.28 made it 0: the windows land where the head looks.
+    public static let recentreTiltMinDeg = 0.0
     /// Looking nearly straight up or down, the forward's heading is noise: the head's right side gives it instead.
     static let nearVerticalDeg = 80.0
 
@@ -82,6 +82,8 @@ public final class HeadFusion: @unchecked Sendable {
     private var refPitch = 0.0
     private var recentreSetsTilt = false
     private var recentreFollowsTilt = false
+    // Whether the last recentre turned the straight ahead half a turn (Android 1.6.32).
+    private var refFlipped: Bool?
     private var clock = ImuClock()
     private var newest: HeadSample?
     private var sink: ((HeadSample) -> Void)?
@@ -106,10 +108,33 @@ public final class HeadFusion: @unchecked Sendable {
         return stepCounts
     }
 
-    public init(axes: Axes) {
+    /// Display axes to IMU axes (Android's LevelCalibration.mount): glasses whose sensor sits tilted in the frame
+    /// would otherwise read a turn of the head partly as a roll. The display's orientation is q times this.
+    private let mount: Quat
+
+    /// [mountPitchDeg]: the sensor's pitch in the frame while the display is level (Android 1.6.24's
+    /// GlassesModel.defaultMountPitchDeg, -30.44 on a One Pro, -40 on a One Pro+, 0 otherwise).
+    public init(axes: Axes, mountPitchDeg: Double = 0) {
         sign = axes.sign
         restMax = axes == .aura ? Self.restMaxAura : Self.restMaxOther
+        mount = Self.mount(pitchDeg: mountPitchDeg)
     }
+
+    /// Android's LevelCalibration.mount with no roll: the shortest rotation taking the display's up onto the IMU's up
+    /// while the display is level, (0, 1, tan pitch).
+    public static func mount(pitchDeg: Double) -> Quat {
+        guard pitchDeg != 0, pitchDeg.isFinite else { return .identity }
+        let p = pitchDeg * .pi / 180
+        let up = SIMD3<Double>(0, 1, tan(p)) / (1 + tan(p) * tan(p)).squareRoot()
+        // (0, 1, 0) x up, an axis along x.
+        let axisX = up.z
+        let angle = atan2(abs(axisX), up.y)
+        let half = angle / 2
+        return Quat(cos(half), axisX >= 0 ? sin(half) : -sin(half), 0, 0).normalized
+    }
+
+    /// The display's orientation in the world (the lock is held).
+    private var display: Quat { (q * mount).normalized }
 
     /// One sample from the glasses, which arrived at [arrived] on the host's clock (seconds, the clock HeadPose's
     /// drawPose is called with).
@@ -122,7 +147,7 @@ public final class HeadFusion: @unchecked Sendable {
         if integrate(s, g, a) {
             let host: Int64 = clock.toHost(deviceNs: Int64(bitPattern: s.timestampNs), arrivedNs: Int64(arrived * 1e9))
             let made = HeadSample(
-                orientation: (ref.conjugate * q).normalized, rate: lastGyro, hostTime: Double(host) / 1e9, recentres: recentres
+                orientation: (ref.conjugate * display).normalized, rate: mount.conjugate.rotate(lastGyro), hostTime: Double(host) / 1e9, recentres: recentres
             )
             newest = made
             out = made
@@ -175,27 +200,48 @@ public final class HeadFusion: @unchecked Sendable {
         return true
     }
 
-    /// Makes the head's heading straight ahead (the lock is held). A recentre the user asked for with the head more
-    /// than recentreTiltMinDeg up or down takes that pitch as straight ahead too, never the roll (Pocket XR 1.2.13);
-    /// the fusion's own recentres keep the pitch the last one took.
+    /// Makes the head's heading straight ahead (the lock is held). A recentre the user asked for that follows the
+    /// head's tilt takes its pitch as straight ahead too, never the roll (Pocket XR 1.2.13); since Android 1.6.28 at
+    /// any pitch, so the windows land where the head looks. The fusion's own recentres keep the pitch the last one took.
+    /// Android 1.6.32: a head tipped back past straight up (on a pillow) has its crown pointing down behind it, so the
+    /// straight ahead is turned half a turn about the view and the windows' top stays at the crown.
     private func applyRecentre() {
-        let f = q.rotate(SIMD3(0, 0, -1))
+        let d = display
+        let f = d.rotate(SIMD3(0, 0, -1))
         let headPitch = asin(min(1.0, max(-1.0, f.y)))
         if recentreSetsTilt {
             let past = abs(headPitch) > Self.recentreTiltMinDeg * Double.pi / 180
             refPitch = (recentreFollowsTilt && past) ? headPitch : 0
             recentreSetsTilt = false
         }
-        var yaw = q.yaw
+        var yaw = d.yaw
+        var pitch = refPitch
         if abs(headPitch) >= Self.nearVerticalDeg * Double.pi / 180 {
             // up x right: where the head faces along the floor.
-            let r = q.rotate(SIMD3(1, 0, 0))
+            let r = d.rotate(SIMD3(1, 0, 0))
             let sideLength = (r.z * r.z + r.x * r.x).squareRoot()
-            if sideLength >= 0.2 { yaw = atan2(-r.z, r.x) }
+            if sideLength >= 0.2 {
+                yaw = atan2(-r.z, r.x)
+                // On the side's heading the pitch is measured from it, so a head just past straight up reads over 90
+                // degrees (the forward's own pitch, under 90, put the windows that much below the view).
+                if pitch != 0 { pitch = atan2(f.y, (f.x * r.z - f.z * r.x) / sideLength) }
+            }
         }
-        let turn = Quat.aboutY(yaw - recentreYaw)
-        ref = refPitch == 0 ? turn : (turn * Quat.aboutX(refPitch)).normalized
+        refPitch = pitch
+        var straight = Quat.aboutY(yaw - recentreYaw)
+        if pitch != 0 { straight = (straight * Quat.aboutX(pitch)).normalized }
+        let flipped = (d.rotate(SIMD3(0, 1, 0)) * straight.rotate(SIMD3(0, 1, 0))).sum() < 0
+        refFlipped = flipped
+        if flipped { straight = (straight * Quat(0, 0, 0, 1)).normalized } // half a turn about the view's axis
+        ref = straight
         recentres += 1
+    }
+
+    /// True when the last recentre the user asked for turned the straight ahead half a turn (head tipped back past
+    /// straight up), Android 1.6.32.
+    public var recentreFlipped: Bool {
+        lock.lock(); defer { lock.unlock() }
+        return refFlipped ?? false
     }
 
     private func learnBias(_ g: SIMD3<Double>, _ ts: UInt64) {
@@ -271,7 +317,7 @@ public final class HeadFusion: @unchecked Sendable {
     /// The head's orientation relative to the recentred forward.
     public func view() -> Quat {
         lock.lock(); defer { lock.unlock() }
-        return ref.conjugate * q
+        return ref.conjugate * display
     }
 }
 

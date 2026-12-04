@@ -282,6 +282,20 @@ final class SpaceController: ObservableObject {
 
     /// Steady mode on or off. With the glasses' control link (the Aura, the One family) the glasses are asked for
     /// Ultrawide and their Spatial Anchor; without it only the drawing changes.
+    /// A one line notice on the glasses.
+    func notice(_ text: String, seconds: Double = 4) { view.notice(text, seconds: seconds) }
+
+    /// Android 1.6.29: the glasses restart when Ultrawide is turned on, so Steady mode ended; it is forgotten too.
+    func steadyNotKept() {
+        guard steady else { return }
+        steady = false
+        view.steady = false
+        AppLog.line("space: Steady mode off and forgotten (the glasses restart in Ultrawide)")
+        notice(L(SteadyPlan.notKept), seconds: 12)
+        changed()
+        saveNow()
+    }
+
     func setSteady(_ on: Bool) {
         guard on != steady else { return }
         steady = on
