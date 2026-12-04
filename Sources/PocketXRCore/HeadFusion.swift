@@ -67,6 +67,8 @@ public final class HeadFusion: @unchecked Sendable {
     private let restMax: Double
     private var q = Quat.identity // world from head
     private var ref = Quat.identity // the recentre
+    /// The tilt the last recentre gave straight ahead: its pitch, and the half turn when flipped (Android 1.6.41).
+    private var tilt = Quat.identity
     private var lastTs: UInt64?
     private var firstTs: UInt64 = 0
     private var bias = SIMD3<Double>(0, 0, 0)
@@ -233,8 +235,20 @@ public final class HeadFusion: @unchecked Sendable {
         let flipped = (d.rotate(SIMD3(0, 1, 0)) * straight.rotate(SIMD3(0, 1, 0))).sum() < 0
         refFlipped = flipped
         if flipped { straight = (straight * Quat(0, 0, 0, 1)).normalized } // half a turn about the view's axis
+        var t = pitch != 0 ? Quat.aboutX(pitch) : Quat.identity
+        if flipped { t = (t * Quat(0, 0, 0, 1)).normalized }
+        tilt = t
         ref = straight
         recentres += 1
+    }
+
+    /// Android 1.6.41 (Crr66, VITURE Luma XR: the wallpaper's horizon tipped as they turned, and behind them they had
+    /// to look up to see it; their recentre was 31.6 degrees below the horizon): the tilt the last recentre gave straight
+    /// ahead, on the room's side of `view()`. `recentreTilt * view()` is the head against the level room with the
+    /// recentre's heading: what the wallpaper is drawn with.
+    public var recentreTilt: Quat {
+        lock.lock(); defer { lock.unlock() }
+        return tilt
     }
 
     /// True when the last recentre the user asked for turned the straight ahead half a turn (head tipped back past

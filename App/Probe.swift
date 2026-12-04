@@ -90,6 +90,14 @@ final class Probe: @unchecked Sendable {
         return f.view()
     }
 
+    /// The last recentre's tilt (Android 1.6.41): the wallpaper is drawn with it taken back off, so it stays level.
+    func recentreTilt() -> Quat {
+        lock.lock()
+        let f = fusion
+        lock.unlock()
+        return f.recentreTilt
+    }
+
     /// [picked]: the user chose them (the axes switch or the setup check), so gravity no longer decides.
     func setAxes(_ a: HeadFusion.Axes, picked: Bool, model: String? = nil) {
         GlassesChoice.save(a, picked: picked, model: model)

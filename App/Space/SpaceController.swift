@@ -62,12 +62,21 @@ final class SpaceController: ObservableObject {
         applyTracking()
     }
 
-    /// Settings that live outside the controller: taps and the window limit.
+    /// Settings that live outside the controller: taps, the window limit and the wallpaper.
     private func applyTracking() {
         tracking = tracking.clamped
         TapReader.shared.setSensitivity(tracking.tapSensitivity)
         TapReader.shared.enabled = tracking.glassesTaps
         SpaceWindows.maxWindows = tracking.windowLimit
+        WallpaperStore.shared.request(tracking.wallpaper)
+    }
+
+    /// The wallpaper (Android 1.6.37): `force` reads your picture again after a new one is chosen.
+    func setWallpaper(_ w: Wallpaper.Settings, force: Bool = false) {
+        tracking.wallpaper = Wallpaper.Settings(scene: w.scene, brightness: Wallpaper.brightness(w.brightness),
+                                                pictureDeg: Wallpaper.pictureDeg(w.pictureDeg))
+        WallpaperStore.shared.request(tracking.wallpaper, force: force)
+        changed()
     }
 
     // MARK: Taps on the glasses (Android 1.6.12, 1.6.17)
@@ -143,6 +152,10 @@ final class SpaceController: ObservableObject {
 
     /// Head tracking is drawing the Space: the glasses' sensor stream is up and tracking is switched on.
     var tracked: Bool { !steady && tracking.headTracking && Probe.shared.snapshot.link == .streaming }
+
+    /// The head for the wallpaper (Android 1.6.41): the recentre's tilt taken back off, so its horizon stays level with
+    /// the room's however straight ahead was set.
+    var wallpaperHead: Quat { tracked ? (Probe.shared.recentreTilt() * head).normalized : head }
 
     /// The view's direction (yaw, pitch).
     var viewAim: SpaceAim { SpaceAim.of(head.rotate(SIMD3(0, 0, -1))) }

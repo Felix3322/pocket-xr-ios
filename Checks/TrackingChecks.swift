@@ -447,6 +447,17 @@ private func trackingChainRecentreChecks() {
     plain.pose.recentre(yawDeg: 0, followTilt: true)
     plain.run(0.5)
     check(!plain.fusion.recentreFlipped, "a head 40 deg up is not turned")
+
+    // Android 1.6.41 (Crr66: the wallpaper's horizon tipped after a recentre looking 31.6 degrees down): with the
+    // recentre's tilt taken back off, the wallpaper's head is the real one against the level room.
+    let down = TrackingRig(pitchDeg: -31.6)
+    down.run(2.5)
+    down.pose.recentre(yawDeg: 0, followTilt: true)
+    down.run(0.5)
+    let wallHead = (down.fusion.recentreTilt * down.fusion.view()).normalized
+    let looks = wallHead.rotate(SIMD3<Double>(0, 0, -1))
+    check(near(asin(looks.y) / trackingRad, -31.6, 1), "the wallpaper sees the head 31.6 deg down, its horizon level (\(asin(looks.y) / trackingRad))")
+    check(near(down.fusion.view().rotate(SIMD3<Double>(0, 0, -1)).y, 0, 0.02), "while the windows sit straight ahead of it")
 }
 
 /// Android 1.6.24: a One Pro's sensor sits about 30 degrees pitched in the frame. With its mount, a level head reads

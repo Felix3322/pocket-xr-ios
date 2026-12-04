@@ -39,6 +39,8 @@ final class SpaceView: UIView {
     /// smaller one (Android 1.6.35).
     private let noticeLabel = PaddedLabel()
     private var noticeTimer: Timer?
+    /// What is behind the windows (Android 1.6.37), drawn first.
+    private let wallpaper = WallpaperLayer()
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -60,6 +62,7 @@ final class SpaceView: UIView {
         pointerLayer.bounds = CGRect(x: 0, y: 0, width: 8, height: 8)
         pointerLayer.cornerRadius = 4
         pointerLayer.backgroundColor = UIColor.white.cgColor
+        eye.layer.insertSublayer(wallpaper, at: 0)
         eye.layer.addSublayer(pointerRing)
         eye.layer.addSublayer(pointerLayer)
         pointerRing.zPosition = 1000
@@ -106,6 +109,8 @@ final class SpaceView: UIView {
         if sbs != sideBySide { AppLog.line("space: \(sbs ? "side by side" : "one picture") at \(Int(bounds.width))x\(Int(bounds.height))") }
         sideBySide = sbs
         eye.frame = sbs ? CGRect(x: 0, y: 0, width: bounds.width / 2, height: bounds.height) : bounds
+        wallpaper.frame = eye.bounds
+        wallpaper.contentsScale = window?.screen.scale ?? 1
         if !noticeLabel.isHidden { layoutNotice() }
         if let r = layer as? CAReplicatorLayer {
             r.instanceCount = sbs ? 2 : 1
@@ -213,6 +218,8 @@ final class SpaceView: UIView {
                 m31: CGFloat(m.columns.2.x), m32: CGFloat(m.columns.2.y), m33: CGFloat(m.columns.2.z), m34: CGFloat(m.columns.2.w),
                 m41: CGFloat(m.columns.3.x), m42: CGFloat(m.columns.3.y), m43: CGFloat(m.columns.3.z), m44: CGFloat(m.columns.3.w))
         }
+        // The wallpaper: only the head's turn against the level room moves it (Android 1.6.41).
+        wallpaper.render(fovYDeg: fovYDeg, turn: SpaceController.shared.wallpaperHead)
         // The pointer, on the window it is over or at the default distance.
         let dir = pointer.direction * pointerDistance
         let q = pv * SIMD4<Float>(Float(dir.x), Float(dir.y), Float(dir.z), 1)

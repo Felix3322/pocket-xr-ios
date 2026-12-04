@@ -235,6 +235,8 @@ public struct SpaceSettings: Codable, Equatable, Sendable {
     public var newWindowDistance = SpaceLayout.defaultDistance
     public static let newWindowScaleRange = 50.0...200.0
     public static let newWindowDistanceRange = 0.5...5.0
+    /// What is behind the windows (Android 1.6.37): none, one of Pocket XR's scenes, or your picture.
+    public var wallpaper = Wallpaper.Settings()
 
     // Steady mode
     /// Steady mode uses the glasses' Spatial Anchor (6DoF) where they have it.
@@ -374,6 +376,7 @@ public struct SpaceSettings: Codable, Equatable, Sendable {
         windowLimit = try c.decodeIfPresent(Int.self, forKey: .windowLimit) ?? d.windowLimit
         newWindowScale = try c.decodeIfPresent(Double.self, forKey: .newWindowScale) ?? d.newWindowScale
         newWindowDistance = try c.decodeIfPresent(Double.self, forKey: .newWindowDistance) ?? d.newWindowDistance
+        wallpaper = try c.decodeIfPresent(Wallpaper.Settings.self, forKey: .wallpaper) ?? d.wallpaper
         steadySixDof = try c.decodeIfPresent(Bool.self, forKey: .steadySixDof) ?? d.steadySixDof
         hidTracking = try c.decodeIfPresent(Bool.self, forKey: .hidTracking) ?? d.hidTracking
         shortcuts = try c.decodeIfPresent(Bool.self, forKey: .shortcuts) ?? d.shortcuts
