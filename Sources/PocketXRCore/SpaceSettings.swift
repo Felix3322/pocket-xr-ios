@@ -222,6 +222,19 @@ public struct SpaceSettings: Codable, Equatable, Sendable {
     public var headScroll = false
     /// The pointer jumps to the screen you look at when it is on another screen.
     public var pointerFollowsHead = false
+    /// Taps on the glasses' frame (GlassesTaps, Android 1.6.12): two recentre, three open or close the launcher. Off by
+    /// default: not yet tried with real taps on iOS.
+    public var glassesTaps = false
+    /// Tap sensitivity, percent (25 to 300, Android 1.6.17): above 100 softer taps count, below only firmer ones.
+    public var tapSensitivity = 100.0
+    /// Windows in the Space (Android 1.6.20): how many can be open at once, 6 to 12, PC screens included. iOS keeps
+    /// 8 by default, as each web window is a whole browser page in memory.
+    public var windowLimit = 8
+    /// New windows' size, percent of the usual (50 to 200), and distance, metres (0.5 to 5), Android 1.6.61.
+    public var newWindowScale = 100.0
+    public var newWindowDistance = SpaceLayout.defaultDistance
+    public static let newWindowScaleRange = 50.0...200.0
+    public static let newWindowDistanceRange = 0.5...5.0
 
     // Steady mode
     /// Steady mode uses the glasses' Spatial Anchor (6DoF) where they have it.
@@ -321,6 +334,13 @@ public struct SpaceSettings: Codable, Equatable, Sendable {
         s.steadyZoom = min(max(s.steadyZoom, Self.steadyZoomRange.lowerBound), Self.steadyZoomRange.upperBound)
         s.steadyGapDeg = min(max(s.steadyGapDeg, Self.steadyGapRange.lowerBound), Self.steadyGapRange.upperBound)
         if s.pinnedApps.count > Self.maxPinnedApps { s.pinnedApps = Array(s.pinnedApps.prefix(Self.maxPinnedApps)) }
+        s.windowLimit = min(max(s.windowLimit, SpaceWindows.windowLimitRange.lowerBound), SpaceWindows.windowLimitRange.upperBound)
+        s.newWindowScale = s.newWindowScale.isNaN ? 100
+            : min(max(s.newWindowScale, Self.newWindowScaleRange.lowerBound), Self.newWindowScaleRange.upperBound)
+        s.newWindowDistance = s.newWindowDistance.isNaN ? SpaceLayout.defaultDistance
+            : min(max(s.newWindowDistance, Self.newWindowDistanceRange.lowerBound), Self.newWindowDistanceRange.upperBound)
+        s.tapSensitivity = s.tapSensitivity.isNaN ? 100
+            : min(max(s.tapSensitivity, GlassesTaps.sensitivityRange.lowerBound), GlassesTaps.sensitivityRange.upperBound)
         return s
     }
 
@@ -349,6 +369,11 @@ public struct SpaceSettings: Codable, Equatable, Sendable {
         displayDelayMs = try c.decodeIfPresent(Double.self, forKey: .displayDelayMs) ?? d.displayDelayMs
         headScroll = try c.decodeIfPresent(Bool.self, forKey: .headScroll) ?? d.headScroll
         pointerFollowsHead = try c.decodeIfPresent(Bool.self, forKey: .pointerFollowsHead) ?? d.pointerFollowsHead
+        glassesTaps = try c.decodeIfPresent(Bool.self, forKey: .glassesTaps) ?? d.glassesTaps
+        tapSensitivity = try c.decodeIfPresent(Double.self, forKey: .tapSensitivity) ?? d.tapSensitivity
+        windowLimit = try c.decodeIfPresent(Int.self, forKey: .windowLimit) ?? d.windowLimit
+        newWindowScale = try c.decodeIfPresent(Double.self, forKey: .newWindowScale) ?? d.newWindowScale
+        newWindowDistance = try c.decodeIfPresent(Double.self, forKey: .newWindowDistance) ?? d.newWindowDistance
         steadySixDof = try c.decodeIfPresent(Bool.self, forKey: .steadySixDof) ?? d.steadySixDof
         hidTracking = try c.decodeIfPresent(Bool.self, forKey: .hidTracking) ?? d.hidTracking
         shortcuts = try c.decodeIfPresent(Bool.self, forKey: .shortcuts) ?? d.shortcuts

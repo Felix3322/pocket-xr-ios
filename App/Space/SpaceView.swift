@@ -175,9 +175,19 @@ final class SpaceView: UIView {
             for id in ids { if let h = hosts[id] { eye.bringSubviewToFront(h) } }
             order = ids
         }
+        let faded = SpaceController.shared.space.faded
         for w in sorted {
             guard let h = hosts[w.id] else { continue }
             h.isActiveWindow = w.id == focused
+            // Android 1.6.53: a window nearer than the open launcher fades out.
+            let alpha: Float = faded.contains(w.id) ? 0 : 1
+            if h.layer.opacity != alpha {
+                CATransaction.begin()
+                CATransaction.setDisableActions(false)
+                CATransaction.setAnimationDuration(0.25)
+                h.layer.opacity = alpha
+                CATransaction.commit()
+            }
             let p = w.placement
             // Behind the head or nearly so: hidden (Core Animation cannot clip a layer crossing the eye).
             let mid = PanelCurve.point(p, x: 0, y: 0)

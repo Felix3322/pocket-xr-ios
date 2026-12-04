@@ -120,11 +120,11 @@ final class Probe: @unchecked Sendable {
         return axes
     }
 
-    func recentre() {
+    func recentre(followTilt: Bool = true) {
         lock.lock()
         let p = pose
         lock.unlock()
-        p.recentre(yawDeg: 0, followTilt: true)
+        p.recentre(yawDeg: 0, followTilt: followTilt)
     }
 
     /// The pose to draw the next frame with, from HeadPose.
@@ -229,6 +229,7 @@ final class Probe: @unchecked Sendable {
             lock.unlock()
             for s in samples {
                 f.report(s, arrived: now)
+                TapReader.shared.feed(s)
                 guess.add(s)
             }
             if !known && guess.done {

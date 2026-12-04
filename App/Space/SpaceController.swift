@@ -58,6 +58,43 @@ final class SpaceController: ObservableObject {
         for w in space.windows { makeHost(w) }
         view.sync(hosts: hosts)
         if space.windows.isEmpty { openLauncher() }
+        TapReader.shared.onTaps = { [weak self] n in self?.glassesTapped(n) }
+        applyTracking()
+    }
+
+    /// Settings that live outside the controller: taps and the window limit.
+    private func applyTracking() {
+        tracking = tracking.clamped
+        TapReader.shared.setSensitivity(tracking.tapSensitivity)
+        TapReader.shared.enabled = tracking.glassesTaps
+        SpaceWindows.maxWindows = tracking.windowLimit
+    }
+
+    // MARK: Taps on the glasses (Android 1.6.12, 1.6.17)
+
+    /// Two taps recentre, three open or close the launcher.
+    private func glassesTapped(_ n: Int) {
+        guard tracking.glassesTaps else { return }
+        AppLog.line("space: taps on the glasses: \(n), \(GlassesTaps.jobName(n))")
+        switch n {
+        case 2: recentre()
+        case 3:
+            if let w = space.windows.first(where: { $0.kind == .launcher }) { close(w.id) } else { openLauncher() }
+        default: break
+        }
+    }
+
+    func setGlassesTaps(_ on: Bool) {
+        tracking.glassesTaps = on
+        TapReader.shared.enabled = on
+        AppLog.line("space: taps on the glasses \(on ? "on" : "off")")
+        changed()
+    }
+
+    func setTapSensitivity(_ percent: Double) {
+        tracking.tapSensitivity = min(max(percent, GlassesTaps.sensitivityRange.lowerBound), GlassesTaps.sensitivityRange.upperBound)
+        TapReader.shared.setSensitivity(tracking.tapSensitivity)
+        changed()
     }
 
     // MARK: Where it is drawn
@@ -341,6 +378,7 @@ final class SpaceController: ObservableObject {
         space = SpaceWindows()
         presets = s.presets
         if let t = s.tracking { tracking = t }
+        applyTracking()
         setReadability(s.readability ?? false)
         for w in s.space.windows where w.kind != .controlCenter {
             space.windows.append(w)
@@ -374,10 +412,16 @@ final class SpaceController: ObservableObject {
     }
 
     func recentre() {
-        if tracked { Probe.shared.recentre() }
+        if tracked { Probe.shared.recentre(followTilt: tracking.recentreFollowsTilt) }
         lookYawDeg = 0
         lookPitchDeg = 0
         pointer = SpacePointer()
+        // Android 1.6.29 and 1.6.33: an open launcher comes fully in front, where the recentre puts the view.
+        if let i = space.windows.firstIndex(where: { $0.kind == .launcher }) {
+            let w = space.windows[i]
+            space.move(w.id, dYawDeg: -w.yawDeg, dPitchDeg: -w.pitchDeg)
+            changed(save: false)
+        }
     }
 
     /// Turns the view so the focused window is in front when there is no head tracking.
@@ -395,7 +439,11 @@ final class SpaceController: ObservableObject {
     @discardableResult
     func openWeb(_ url: String) -> UUID? {
         let host = URL(string: url)?.host ?? "Web"
-        guard let w = space.open(.web(url: url), title: host, layoutWidth: SpaceWindows.webWidth, layoutHeight: SpaceWindows.webHeight, at: viewAim) else { return nil }
+        guard let w = space.open(.web(url: url), title: host, layoutWidth: SpaceWindows.webWidth, layoutHeight: SpaceWindows.webHeight,
+                                 widthDeg: newWidthDeg(SpaceLayout.defaultWidthDeg), distance: tracking.newWindowDistance, at: viewAim) else {
+            notice(String(format: L("The Space holds %d windows. Close one, or allow more in Settings."), SpaceWindows.maxWindows))
+            return nil
+        }
         makeHost(w)
         // 0.1.2: without head tracking the view turns to it (a new window can land beside the others, out of sight).
         bringFocusedIntoView()
@@ -408,12 +456,44 @@ final class SpaceController: ObservableObject {
     func openPcScreen() -> UUID? {
         guard let slot = space.freePcSlot() else { return nil }
         guard let w = space.open(.pcScreen(slot: slot), title: "PC screen \(slot + 1)", layoutWidth: SpaceWindows.pcWidth,
-                                 layoutHeight: SpaceWindows.pcHeight + Double(WindowHost.barHeight), widthDeg: 44, at: viewAim) else { return nil }
+                                 layoutHeight: SpaceWindows.pcHeight + Double(WindowHost.barHeight), widthDeg: newWidthDeg(44),
+                                 distance: tracking.newWindowDistance, at: viewAim) else {
+            notice(String(format: L("The Space holds %d windows. Close one, or allow more in Settings."), SpaceWindows.maxWindows))
+            return nil
+        }
         makeHost(w)
         // 0.1.2: without head tracking the view turns to it (a new window can land beside the others, out of sight).
         bringFocusedIntoView()
         changed()
         return w.id
+    }
+
+    /// A new window's width: the usual one at the New window size setting (Android 1.6.61), kept inside the view.
+    private func newWidthDeg(_ usual: Double) -> Double {
+        min(max(usual * tracking.newWindowScale / 100, 8), 150)
+    }
+
+    /// Windows in the Space, 6 to 12 (Android 1.6.20).
+    func setWindowLimit(_ n: Int) {
+        tracking.windowLimit = n
+        tracking = tracking.clamped
+        SpaceWindows.maxWindows = tracking.windowLimit
+        AppLog.line("space: up to \(tracking.windowLimit) windows")
+        changed()
+    }
+
+    /// New windows' size (percent) and distance (metres), Android 1.6.61; nil leaves one as it is.
+    func setNewWindow(scale: Double? = nil, distance: Double? = nil) {
+        if let scale { tracking.newWindowScale = scale }
+        if let distance { tracking.newWindowDistance = distance }
+        tracking = tracking.clamped
+        changed()
+    }
+
+    /// Puts the new window size and distance back (the Menu's Reset on Android).
+    func resetNewWindow() {
+        let d = SpaceSettings()
+        setNewWindow(scale: d.newWindowScale, distance: d.newWindowDistance)
     }
 
     func setReadability(_ on: Bool) {
@@ -436,8 +516,13 @@ final class SpaceController: ObservableObject {
             changed(save: false)
             return w.id
         }
-        guard let w = space.open(.launcher, title: "Apps", layoutWidth: SpaceWindows.launcherWidth, layoutHeight: SpaceWindows.launcherHeight + Double(WindowHost.barHeight),
-                                 widthDeg: 34, at: viewAim) else { return nil }
+        let layoutHeight = SpaceWindows.launcherHeight + Double(WindowHost.barHeight)
+        let (halfX, halfY) = view.halfFovDeg
+        let widthDeg = SpaceLayout.launcherWidthDeg(viewWidthDeg: 2 * halfX, viewHeightDeg: 2 * halfY,
+                                                    aspect: SpaceWindows.launcherWidth / layoutHeight)
+        guard let w = space.open(.launcher, title: "Apps", layoutWidth: SpaceWindows.launcherWidth, layoutHeight: layoutHeight,
+                                 widthDeg: widthDeg, at: viewAim) else { return nil }
+        AppLog.line(String(format: "space: launcher %.1f deg wide, to fit a %.1f x %.1f deg view", widthDeg, 2 * halfX, 2 * halfY))
         makeHost(w)
         // 0.1.2: without head tracking the view turns to it (a new window can land beside the others, out of sight).
         bringFocusedIntoView()

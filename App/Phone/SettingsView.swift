@@ -29,6 +29,7 @@ struct SettingsView: View {
     @State private var message = ""
     @State private var showTour = false
     @State private var showCheck = false
+    @State private var showGuide = false
 
     enum ImportKind { case settings, layouts }
 
@@ -40,6 +41,38 @@ struct SettingsView: View {
                     Toggle("Record the glasses", isOn: Binding(get: { space.recording }, set: { space.setRecording($0) }))
                     Toggle("Readability: larger text", isOn: Binding(get: { space.readability }, set: { space.setReadability($0) }))
                     Toggle("Head tracking", isOn: Binding(get: { space.tracking.headTracking }, set: { space.setHeadTracking($0) }))
+                    Stepper(String(format: L("Windows in the Space: %d"), space.tracking.windowLimit),
+                            value: Binding(get: { space.tracking.windowLimit }, set: { space.setWindowLimit($0) }),
+                            in: SpaceWindows.windowLimitRange)
+                }
+                Section {
+                    VStack(alignment: .leading) {
+                        Text(String(format: L("Size: %d%%"), Int(space.tracking.newWindowScale.rounded())))
+                        Slider(value: Binding(get: { space.tracking.newWindowScale }, set: { space.setNewWindow(scale: $0) }),
+                               in: SpaceSettings.newWindowScaleRange, step: 5)
+                    }
+                    VStack(alignment: .leading) {
+                        Text(String(format: L("Distance: %.1f m"), space.tracking.newWindowDistance))
+                        Slider(value: Binding(get: { space.tracking.newWindowDistance }, set: { space.setNewWindow(distance: $0) }),
+                               in: SpaceSettings.newWindowDistanceRange, step: 0.1)
+                    }
+                    Button("Reset") { space.resetNewWindow() }
+                } header: {
+                    Text("New windows")
+                } footer: {
+                    Text("New windows open at this size and distance.")
+                }
+                Section {
+                    Toggle("Taps on the glasses", isOn: Binding(get: { space.tracking.glassesTaps }, set: { space.setGlassesTaps($0) }))
+                    if space.tracking.glassesTaps {
+                        VStack(alignment: .leading) {
+                            Text(String(format: L("Tap sensitivity: %d%%"), Int(space.tracking.tapSensitivity.rounded())))
+                            Slider(value: Binding(get: { space.tracking.tapSensitivity }, set: { space.setTapSensitivity($0) }),
+                                   in: GlassesTaps.sensitivityRange, step: 5)
+                        }
+                    }
+                } footer: {
+                    Text("Tap the glasses' frame twice to recenter, three times to open or close the apps. Needs head tracking from the glasses.")
                 }
                 Section("Glasses") {
                     Button("Glasses setup check") { showCheck = true }
@@ -47,6 +80,7 @@ struct SettingsView: View {
                 }
                 Section("Help and more") {
                     Button("Tour of Pocket XR") { showTour = true }
+                    Button("What the buttons do") { showGuide = true }
                     Button("Save settings to a file") { export(space.settingsFile(), name: "Pocket XR settings") }
                     Button("Restore settings from a file") { importing = .settings }
                     Button("Share layouts") { export(space.layoutsFile(), name: "Pocket XR layouts") }
@@ -81,6 +115,7 @@ struct SettingsView: View {
             }
         }
         .sheet(isPresented: $showTour) { TourView() }
+        .sheet(isPresented: $showGuide) { ButtonsGuideView() }
         .sheet(isPresented: $showCheck) { SetupCheckView().environmentObject(model) }
     }
 

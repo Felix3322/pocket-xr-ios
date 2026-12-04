@@ -10,6 +10,7 @@ struct PhoneHome: View {
     @ObservedObject var pcVr = PcVrSession.shared
     @State private var showSettings = UserDefaults.standard.bool(forKey: "PXRShowSettings")
     @State private var showTour = !UserDefaults.standard.bool(forKey: "tour.seen") && !UserDefaults.standard.bool(forKey: "PXRDemo")
+    @State private var showGuide = false
 
     var body: some View {
         VStack(spacing: 10) {
@@ -58,6 +59,13 @@ struct PhoneHome: View {
         .preferredColorScheme(.dark)
         .sheet(isPresented: $showSettings) { SettingsView().environmentObject(model) }
         .sheet(isPresented: $showTour) { TourView() }
+        .sheet(isPresented: $showGuide) { ButtonsGuideView() }
+        .onChange(of: space.onGlasses) { _, on in
+            // Android 1.6.38: the first time the trackpad is used with the Space up, it shows what each button does.
+            if on, !showTour, !UserDefaults.standard.bool(forKey: ButtonsGuideView.seenKey), !UserDefaults.standard.bool(forKey: "PXRDemo") {
+                showGuide = true
+            }
+        }
     }
 
     private var statusLine: String {
@@ -148,4 +156,47 @@ final class PhoneHostingController: UIHostingController<AnyView> {
         .keyboardLeftArrow: "ArrowLeft", .keyboardRightArrow: "ArrowRight", .keyboardPageUp: "PageUp",
         .keyboardPageDown: "PageDown",
     ]
+}
+
+/// What the trackpad and its buttons do (Android 1.6.38's trackpad guide): once, the first time the Space is on the
+/// glasses, and from Settings any time.
+struct ButtonsGuideView: View {
+    static let seenKey = "guide.buttons.seen"
+    @Environment(\.dismiss) private var dismiss
+
+    static let rows: [(symbol: String, title: String, text: String)] = [
+        ("hand.point.up.left", "Trackpad", "One finger moves the pointer, a tap clicks, two fingers scroll, a pinch resizes. Three fingers swipe between windows."),
+        ("square.grid.2x2", "Apps", "Opens or closes the launcher: sites, search and PC screens."),
+        ("switch.2", "Control", "Opens the Control Center: arrange, lock, Steady mode, Record and layouts."),
+        ("keyboard", "Keyboard", "Types into the window under the pointer."),
+        ("chevron.backward", "Back", "Goes back a page in the window under the pointer."),
+        ("scope", "Recentre", "Brings the windows in front of where you look."),
+        ("arrow.up.and.down.and.arrow.left.and.right", "Move", "Drag to move the window. Tap to finish."),
+        ("arrow.up.left.and.arrow.down.right", "Resize", "Drag to resize the window. Tap to finish."),
+        ("square.3.layers.3d", "Depth", "Drag up to push the window back, down to pull it closer. Tap to finish."),
+        ("lock.open", "Lock", "Holds every window where it is. Clicks and typing still work."),
+        ("dot.radiowaves.up.forward", "Pointer", "Aim the phone like a laser to move the pointer."),
+    ]
+
+    var body: some View {
+        NavigationStack {
+            List {
+                ForEach(Self.rows.indices, id: \.self) { i in
+                    let r = Self.rows[i]
+                    HStack(alignment: .top, spacing: 14) {
+                        Image(systemName: r.symbol).font(.title3).frame(width: 30).foregroundStyle(Color.accentColor)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(L(r.title)).font(.headline)
+                            Text(L(r.text)).font(.subheadline).foregroundStyle(.secondary)
+                        }
+                    }
+                    .padding(.vertical, 2)
+                }
+            }
+            .navigationTitle("What the buttons do")
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+        }
+        .preferredColorScheme(.dark)
+        .onDisappear { UserDefaults.standard.set(true, forKey: Self.seenKey) }
+    }
 }

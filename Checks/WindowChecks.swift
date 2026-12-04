@@ -133,6 +133,36 @@ func windowChecks() {
     }
     check(m.windows.count == SpaceWindows.maxWindows, "no more than maxWindows")
 
+    // Android 1.6.20: Windows in the Space up to 12.
+    let usual = SpaceWindows.maxWindows
+    SpaceWindows.maxWindows = 12
+    var twelve = SpaceWindows()
+    for k in 0..<14 {
+        twelve.open(.web(url: "\(k)"), title: "\(k)", layoutWidth: 800, layoutHeight: 600, widthDeg: 20, at: SpaceAim(yawDeg: 0, pitchDeg: 0))
+    }
+    check(twelve.windows.count == 12, "Windows in the Space at 12 holds 12")
+    SpaceWindows.maxWindows = usual
+
+    // Android 1.6.61: a new window at its own distance.
+    var near = SpaceWindows()
+    let w1 = near.open(.web(url: "a"), title: "a", layoutWidth: 800, layoutHeight: 600, widthDeg: 30, distance: 0.8, at: SpaceAim(yawDeg: 0, pitchDeg: 0))
+    check(w1?.distance == 0.8, "a new window opens at the distance asked")
+
+    // Android 1.6.53: with the launcher open, the nearer window fades and the pointer goes through it.
+    near.open(.launcher, title: "Apps", layoutWidth: 960, layoutHeight: 656, widthDeg: 30, at: SpaceAim(yawDeg: 0, pitchDeg: 0))
+    if let l = near.windows.firstIndex(where: { $0.kind == .launcher }), let a = near.windows.firstIndex(where: { $0.title == "a" }) {
+        // Put both straight ahead, the window nearer than the launcher.
+        near.windows[l].yawDeg = 0
+        near.windows[a].yawDeg = 0
+        let launcherId = near.windows[l].id
+        check(near.faded == [near.windows[a].id], "the window nearer than the launcher fades")
+        check(near.hit(SpaceAim(yawDeg: 0, pitchDeg: 0))?.id == launcherId, "and the pointer reaches the launcher through it")
+        near.close(launcherId)
+        check(near.faded.isEmpty, "closing the launcher brings it back")
+    } else {
+        check(false, "the launcher and the window are open")
+    }
+
     // Codable round trip (saved layouts).
     let data = try? JSONEncoder().encode(u)
     let again = data.flatMap { try? JSONDecoder().decode(SpaceWindows.self, from: $0) }
