@@ -145,6 +145,19 @@ tile's live SteamVR state.
 | App Store Connect: bundle id, app record, API key, repo secrets (docs/APPSTORE-SETUP.md) | **Done by Mike**, 22 Nov 2026. The first try failed (401): the Issuer ID secret held 200 characters, not 36; the App Store Connect check workflow found it, and Mike set it again. |
 | TestFlight upload (the TestFlight workflow) | **Uploaded**: Pocket XR 0.1.0 build 2, run 44985413995 (22 Nov 2026, 04:33 UTC), signed by Apple's cloud signing with the API key. Apple's processing and TestFlight itself not yet seen. Apple warned that from April 2027 uploads need the iOS 27 SDK. |
 
+## 0.2.0: Android 1.6.6 to 1.6.63 (4 Dec 2026)
+
+What came over, item by item, is in docs/ANDROID-SYNC.md. In CI the core checks cover the wallpaper painter (sizes,
+cache version, brightness and picture width limits, the panorama test, a level horizon after a tilted recenter), Fit
+video and Immersive (sizes, fade, the movie screen at 5 m in 90 % of the view, the way back), six PC screens (their
+ports, sizes, Its own, a used host refused, the Tailscale tip) and the head pitch rules of 1.6.28 to 1.6.41. The app
+builds for devices and runs in the Simulator. **Nothing of 0.2.0 has been tried on a device.** Not yet known there:
+
+- The wallpaper's speed on the glasses (it is drawn with Metal each frame the head moves).
+- Whether the glasses' picture stays with Pocket mode's black screen at the lowest brightness.
+- Six PC screens at once: iOS runs all six in one process, so memory and decoder limits are untested.
+- Fit video on real sites.
+
 ## Only a real device can prove
 
 - That a USB-C iPhone or iPad shows Pocket XR's own picture on the glasses (rather than mirroring), at what size
