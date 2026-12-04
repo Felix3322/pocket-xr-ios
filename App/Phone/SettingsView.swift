@@ -63,6 +63,7 @@ struct SettingsView: View {
                     Text("New windows open at this size and distance.")
                 }
                 WallpaperSection()
+                PcScreensSection()
                 Section {
                     Toggle("Taps on the glasses", isOn: Binding(get: { space.tracking.glassesTaps }, set: { space.setGlassesTaps($0) }))
                     if space.tracking.glassesTaps {

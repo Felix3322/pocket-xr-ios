@@ -175,3 +175,33 @@ public enum MoonlightCommand {
         return names
     }
 }
+
+/// Android 1.6.14 and 1.6.51: the size the computer makes a PC screen's screen at, and which screen it shows.
+public enum PcScreenShape {
+    /// "window" is the window's own shape, as before; the others are fixed sizes the computer makes its screen at,
+    /// shown in the window at their own shape (with bars when the window is another shape). The keys are Android's.
+    public static let sizes = ["window", "1920x1080", "1920x1200", "2560x1600"]
+
+    /// The fixed size for a choice, or nil for "window" (and anything unknown).
+    public static func fixed(_ choice: String) -> (width: Int, height: Int)? {
+        guard choice != "window", sizes.contains(choice) else { return nil }
+        let parts = choice.split(separator: "x").compactMap { Int($0) }
+        return parts.count == 2 ? (parts[0], parts[1]) : nil
+    }
+
+    /// The stream's size when the computer shows its own screen ("Its own"): it scales that screen to this.
+    public static let ownSize = (width: 1920, height: 1080)
+
+    /// Whether an address is a Tailscale one (100.64.0.0/10, or a MagicDNS name), for the relay tip (Android 1.6.59).
+    public static func isTailscale(_ host: String) -> Bool {
+        if host.lowercased().hasSuffix(".ts.net") { return true }
+        let p = host.split(separator: ".").compactMap { Int($0) }
+        return p.count == 4 && p[0] == 100 && (64...127).contains(p[1])
+    }
+
+    /// Whether two addresses as saved ("host" or "host:port") name the same host instance (Android 1.6.52).
+    public static func sameHost(_ a: String, _ b: String) -> Bool {
+        guard let x = PcHostAddress.parse(a), let y = PcHostAddress.parse(b) else { return false }
+        return x.host.lowercased() == y.host.lowercased() && x.port == y.port
+    }
+}

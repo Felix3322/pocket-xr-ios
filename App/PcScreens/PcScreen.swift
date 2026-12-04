@@ -10,6 +10,23 @@ struct PcScreenStore: Codable, Equatable {
     var httpsPort = 0
     var serverCert: Data?
     var pcName: String?
+    /// Screen size (Android 1.6.14): "window", or a fixed size the computer makes its screen at (PcScreenShape.sizes).
+    var screenSize = "window"
+    /// Screen (Android 1.6.51): false, a new screen on the computer; true, the computer's own main screen.
+    var ownScreen = false
+
+    init() {}
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        address = try c.decodeIfPresent(String.self, forKey: .address) ?? ""
+        httpsPort = try c.decodeIfPresent(Int.self, forKey: .httpsPort) ?? 0
+        serverCert = try c.decodeIfPresent(Data.self, forKey: .serverCert)
+        pcName = try c.decodeIfPresent(String.self, forKey: .pcName)
+        screenSize = try c.decodeIfPresent(String.self, forKey: .screenSize) ?? "window"
+        if !PcScreenShape.sizes.contains(screenSize) { screenSize = "window" }
+        ownScreen = try c.decodeIfPresent(Bool.self, forKey: .ownScreen) ?? false
+    }
 
     var paired: Bool { serverCert != nil && !address.isEmpty }
 
@@ -60,6 +77,8 @@ final class PcScreenContent: NSObject, SpaceContent {
     private var store: PcScreenStore
     private var streaming = false
     private var closing = false
+    /// The Tailscale relay tip shows once a PC screen (Android 1.6.59).
+    private var relayTipShown = false
     private var attempt = 0
     private var lostAt: Date?
     private var streamW = 1920, streamH = 1080
@@ -181,7 +200,7 @@ final class PcScreenContent: NSObject, SpaceContent {
     private func find() async -> Bool {
         show(L("Looking for computers…"))
         let slot = self.slot
-        let taken = Set((0..<3).filter { $0 != slot }.map { PcScreenStore.load($0).address })
+        let taken = Set((0..<SpaceWindows.pcScreens).filter { $0 != slot }.map { PcScreenStore.load($0).address })
         // Computers that announce Moonlight's service (Pocket XR's computer side, Apollo, Sunshine), by mDNS.
         let announced = await PcFinder.browse(seconds: 2)
         AppLog.line("pc screen \(slot + 1): mDNS found \(announced.count): \(announced.map { "\($0.name) \($0.host):\($0.port)" }.joined(separator: ", "))")
@@ -196,7 +215,7 @@ final class PcScreenContent: NSObject, SpaceContent {
                 }
             }
             for pc in PcHelperLink.findAll() {
-                let ports = pc.sunshinePorts.isEmpty ? [50989, 51989, 52989, 47989, 48989, 49989] : pc.sunshinePorts
+                let ports = pc.sunshinePorts.isEmpty ? [50989, 51989, 52989, 53989, 47989, 48989, 49989] : pc.sunshinePorts
                 var answering = [Int]()
                 for p in ports {
                     let http = NvHttp(host: pc.address, httpPort: p, httpsPort: 0, serverCert: nil, identity: PcIdentity.shared!)
@@ -289,13 +308,26 @@ final class PcScreenContent: NSObject, SpaceContent {
                 return
             }
             // The picture at the window's own shape when the host makes a screen for it (Pocket XR hosts and Apollo do);
-            // Readability asks for 3/4 of the pixels each way.
-            let scale = readability ? 0.75 : 1.0
-            let b = root.bounds.size
-            let aspect = b.height > 0 ? Double(b.width / b.height) : 16.0 / 9.0
-            var w = Int(1920 * scale), h = Int(Double(w) / aspect)
-            w = max(640, w / 8 * 8)
-            h = max(360, h / 8 * 8)
+            // Readability asks for 3/4 of the pixels each way. Android 1.6.14: or a fixed Screen size; 1.6.51: or the
+            // computer's own screen, with no new screen made.
+            let own = store.ownScreen
+            var w: Int, h: Int
+            if own {
+                w = PcScreenShape.ownSize.width
+                h = PcScreenShape.ownSize.height
+            } else if let fixed = PcScreenShape.fixed(store.screenSize) {
+                w = fixed.width
+                h = fixed.height
+            } else {
+                let scale = readability ? 0.75 : 1.0
+                let b = root.bounds.size
+                let aspect = b.height > 0 ? Double(b.width / b.height) : 16.0 / 9.0
+                w = Int(1920 * scale)
+                h = Int(Double(w) / aspect)
+                w = max(640, w / 8 * 8)
+                h = max(360, h / 8 * 8)
+            }
+            AppLog.line("pc screen \(slot + 1): screen \(own ? "its own" : "a new one"), size \(store.screenSize)")
             let fps = 60
             let kbps = Int(min(max(40_000.0 * Double(w * h) / (1920.0 * 1080.0), 8_000), 150_000))
             let apps = PcScreenXml.apps(try await http.appList())
@@ -306,7 +338,7 @@ final class PcScreenContent: NSObject, SpaceContent {
                 if fresh { try? await http.quit() } else if running == app.id { verb = "resume" }
             }
             if let helper = await Task.detached(operation: { PcHelperLink.find(at: host) }).value,
-               let says = await Task.detached(operation: { PcHelperLink.hostInfo(helper) }).value, says.virtual {
+               let says = await Task.detached(operation: { PcHelperLink.hostInfo(helper) }).value, says.virtual, !own {
                 let ready = await Task.detached(operation: { PcHelperLink.screenPrepare(helper, hostPort: port, width: w, height: h, fps: fps) }).value
                 AppLog.line("pc screen \(slot + 1): screen-prepare \(w)x\(h)@\(fps): \(ready ? "ready" : "not ready")")
             }
@@ -315,7 +347,7 @@ final class PcScreenContent: NSObject, SpaceContent {
             let riKeyId = Int32.random(in: 0..<Int32.max)
             AppLog.line("pc screen \(slot + 1): \(verb) \(app.name) on \(host):\(port) at \(w)x\(h)@\(fps), \(kbps / 1000) Mbps")
             let rtsp = try await http.launch(verb, appId: app.id, width: w, height: h, fps: fps, riKey: riKey, riKeyId: riKeyId,
-                                             virtualDisplay: true, localAudio: false, surroundAudioInfo: (0x3 << 16) | 2,
+                                             virtualDisplay: !own, localAudio: false, surroundAudioInfo: (0x3 << 16) | 2,
                                              coreQuery: s.launchQuery)
             guard !closing else { return }
             streamW = w
@@ -366,6 +398,12 @@ final class PcScreenContent: NSObject, SpaceContent {
         case .failed(let text):
             state = "failed: \(text)"
             show("Could not connect: \(text).")
+        case .connection(let good):
+            // Android 1.6.59: laggy over Tailscale usually means its relay servers carry the picture.
+            if !good, !relayTipShown, let host = PcScreenStore.parse(store.address)?.host, PcScreenShape.isTailscale(host) {
+                relayTipShown = true
+                SpaceController.shared.notice(L("Laggy away from home? Tailscale may be sending the picture through its relay servers. Turning on UPnP or NAT-PMP on your home router usually gives a direct link."), seconds: 10)
+            }
         }
     }
 
@@ -447,6 +485,13 @@ final class PcScreenContent: NSObject, SpaceContent {
     private func useTyped() {
         guard let t = typing?.trimmingCharacters(in: .whitespaces), !t.isEmpty else { return }
         guard PcScreenStore.parse(t) != nil else { show("That is not an address: \(t)"); typing = ""; return }
+        // Android 1.6.52: a host another PC screen uses would show the same screen twice (Apollo gives each phone one).
+        if let other = (0..<SpaceWindows.pcScreens).first(where: { $0 != slot && PcScreenShape.sameHost(PcScreenStore.load($0).address, t) }) {
+            show(String(format: L("PC screen %d already uses that one. Type another, or run Set up PC screens on the PC to add more."), other + 1))
+            AppLog.line("pc screen \(slot + 1): \(t) is PC screen \(other + 1)'s, refused")
+            typing = ""
+            return
+        }
         typing = nil
         store.address = t
         store.save(slot)

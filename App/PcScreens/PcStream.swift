@@ -3,13 +3,16 @@ import AudioToolbox
 import CMoonlight1
 import CMoonlight2
 import CMoonlight3
+import CMoonlight4
+import CMoonlight5
+import CMoonlight6
 import CMoonlightShared
 import CoreMedia
 import Foundation
 import UIKit
 import VideoToolbox
 
-/// One PC screen's stream: one of the three copies of Moonlight's stream core (slot 0, 1 or 2), its video into an
+/// One PC screen's stream: one of the six copies of Moonlight's stream core (slot 0 to 5), its video into an
 /// AVSampleBufferDisplayLayer (which decodes in hardware), its sound (Opus) through Apple's own decoder.
 final class PcStream: @unchecked Sendable {
     static let videoH264: Int32 = 0x0001
@@ -39,6 +42,8 @@ final class PcStream: @unchecked Sendable {
         case started
         case terminated(Int32)
         case failed(String)
+        /// The core's view of the link: good, or poor (frames lost or late).
+        case connection(good: Bool)
     }
 
     /// Called on the main queue.
@@ -62,7 +67,10 @@ final class PcStream: @unchecked Sendable {
         switch slot {
         case 0: api = pxr1_pxr_api()
         case 1: api = pxr2_pxr_api()
-        default: api = pxr3_pxr_api()
+        case 2: api = pxr3_pxr_api()
+        case 3: api = pxr4_pxr_api()
+        case 4: api = pxr5_pxr_api()
+        default: api = pxr6_pxr_api()
         }
         playsSound = slot == 0
         videoLayer.videoGravity = .resizeAspect
@@ -95,7 +103,11 @@ final class PcStream: @unchecked Sendable {
             guard let msg else { return }
             AppLog.line("pc screen \(PcStream.from(ctx).slot + 1) core: \(String(cString: msg))")
         }
-        cb.status = { ctx, st in AppLog.line("pc screen \(PcStream.from(ctx).slot + 1): connection \(st == 0 ? "good" : "poor")") }
+        cb.status = { ctx, st in
+            let s = PcStream.from(ctx)
+            AppLog.line("pc screen \(s.slot + 1): connection \(st == 0 ? "good" : "poor")")
+            s.post(.connection(good: st == 0))
+        }
         cb.videoSetup = { ctx, fmt, w, h, fps in
             let s = PcStream.from(ctx)
             s.format = fmt

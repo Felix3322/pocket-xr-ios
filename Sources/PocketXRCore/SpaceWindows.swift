@@ -134,7 +134,7 @@ public struct SpaceWindows: Codable, Equatable, Sendable {
     public static let pcWidth = 1600.0
     public static let pcHeight = 900.0
     /// At most three PC screens, as on the other platforms: one host instance each.
-    public static let pcScreens = 3
+    public static let pcScreens = 6
     /// Two windows' facing edges closer than this snap together, degrees.
     public static let snapDeg = 3.0
     /// Pushing and pulling change the distance by this factor a step.

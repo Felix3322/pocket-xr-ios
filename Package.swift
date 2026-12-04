@@ -23,7 +23,7 @@ var products: [Product] = [.library(name: "PocketXRCore", targets: ["PocketXRCor
 
 if haveMoonlight {
     let mc = "src/moonlight-common-c"
-    for i in 1...3 {
+    for i in 1...6 {
         targets.append(.target(
             name: "CMoonlight\(i)",
             dependencies: ["CMoonlightShared"],
@@ -40,7 +40,7 @@ if haveMoonlight {
             linkerSettings: [.linkedFramework("Security")]
         ))
     }
-    products.append(.library(name: "PXRMoonlight", targets: ["CMoonlightShared", "CMoonlight1", "CMoonlight2", "CMoonlight3"]))
+    products.append(.library(name: "PXRMoonlight", targets: ["CMoonlightShared"] + (1...6).map { "CMoonlight\($0)" }))
 } else {
     products.append(.library(name: "PXRMoonlight", targets: ["CMoonlightShared"]))
 }
