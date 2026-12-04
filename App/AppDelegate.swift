@@ -67,11 +67,19 @@ enum AppLog {
         print("PXR " + stamped)
     }
 
-    /// Documents/pocketxr-log.txt, rewritten at each start: CI reads it from the Simulator, and the Files app shows it.
+    /// Documents/pocketxr-log.txt, this run's log: CI reads it from the Simulator, and the Files app shows it.
+    static let fileURL = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("pocketxr-log.txt")
+    /// 0.2.1: the run before, kept for Send logs to Mike (a run that ended badly is the one worth sending).
+    static let previousURL = fileURL.deletingLastPathComponent().appendingPathComponent("pocketxr-log-previous.txt")
+
     private static let file: FileHandle? = {
-        let url = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("pocketxr-log.txt")
-        FileManager.default.createFile(atPath: url.path, contents: nil)
-        return try? FileHandle(forWritingTo: url)
+        let fm = FileManager.default
+        if fm.fileExists(atPath: fileURL.path) {
+            try? fm.removeItem(at: previousURL)
+            try? fm.moveItem(at: fileURL, to: previousURL)
+        }
+        fm.createFile(atPath: fileURL.path, contents: nil)
+        return try? FileHandle(forWritingTo: fileURL)
     }()
 
     static var text: String {

@@ -30,6 +30,7 @@ struct SettingsView: View {
     @State private var showTour = false
     @State private var showCheck = false
     @State private var showGuide = false
+    @State private var logStatus = ""
 
     enum ImportKind { case settings, layouts }
 
@@ -84,6 +85,16 @@ struct SettingsView: View {
                     Button("Share layouts") { export(space.layoutsFile(), name: "Pocket XR layouts") }
                     Button("Import layouts") { importing = .layouts }
                     if !message.isEmpty { Text(message).font(.footnote).foregroundStyle(.secondary) }
+                }
+                Section {
+                    Button {
+                        SendLogs.shared.send(display: model.display, probe: model.probe) { logStatus = $0 }
+                    } label: {
+                        Label("Send logs to Mike", systemImage: "paperplane")
+                    }
+                    if !logStatus.isEmpty { Text(logStatus).font(.footnote).foregroundStyle(.secondary) }
+                } footer: {
+                    Text(SendLogs.whatIsSent)
                 }
                 Section {
                     Text("Pocket XR \(AppInfo.version) (\(AppInfo.build))").font(.footnote).foregroundStyle(.secondary)

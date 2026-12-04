@@ -10855,6 +10855,461 @@
           }
         }
       }
+    },
+    "Send logs to Mike": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Logs an Mike senden"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviar registros a Mike"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Envoyer les journaux à Mike"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invia log a Mike"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mike にログを送信"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mike에게 로그 보내기"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviar registros para o Mike"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отправить журналы Майку"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将日志发送给 Mike"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "傳送記錄給 Mike"
+          }
+        }
+      }
+    },
+    "Getting the logs ready...": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Logs werden vorbereitet..."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preparando los registros..."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Préparation des journaux..."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preparazione dei log…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ログを準備しています..."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "로그를 준비하는 중..."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preparando os registros..."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Готовим журналы..."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在准备日志..."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在準備記錄..."
+          }
+        }
+      }
+    },
+    "Could not put the logs together: %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Logs konnten nicht zusammengestellt werden: %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudieron reunir los registros: %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible de rassembler les journaux : %@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossibile raccogliere i log: %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ログをまとめられませんでした: %@"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "로그를 모을 수 없어요: %@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível juntar os registros: %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось собрать журналы: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法打包日志：%@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法彙整記錄：%@"
+          }
+        }
+      }
+    },
+    "No email app found. The logs are saved as %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine E-Mail-App gefunden. Die Logs sind als %@ gespeichert."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se encontró ninguna app de correo. Los registros se guardaron como %@."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucune app de messagerie trouvée. Les journaux sont enregistrés sous %@."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nessuna app email trovata. I log sono salvati come %@."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "メールアプリが見つかりません。ログは %@ として保存されています。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이메일 앱이 없어요. 로그는 %@(으)로 저장됐어요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhum app de e-mail encontrado. Os registros foram salvos como %@."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Почтовое приложение не найдено. Журналы сохранены как %@."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未找到电子邮件应用。日志已保存为 %@。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "找不到電子郵件應用程式。記錄已儲存為 %@。"
+          }
+        }
+      }
+    },
+    "Send it to %@ (the address is copied)": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sende es an %@ (die Adresse ist kopiert)"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Envíalo a %@ (la dirección está copiada)"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Envoie-le à %@ (l'adresse est copiée)"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invialo a %@ (l'indirizzo è copiato)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ に送ってください（アドレスはコピー済み）"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@(으)로 보내 주세요 (주소가 복사됨)"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Envie para %@ (o endereço foi copiado)"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отправьте на %@ (адрес скопирован)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请发送到 %@（地址已复制）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "請傳送到 %@（地址已複製）"
+          }
+        }
+      }
+    },
+    "Emails Mike one zip of Pocket XR's logs and head tracking details, with your app version, iPhone or iPad, iOS version and glasses. Email addresses, account and Wi-Fi names and IP addresses are taken out. Nothing goes until you tap send.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sendet Mike per E-Mail eine ZIP-Datei mit den Logs und den Kopf-Tracking-Details von Pocket XR, dazu deine App-Version, dein iPhone oder iPad, die iOS-Version und die Brille. E-Mail-Adressen, Konten, WLAN-Namen und IP-Adressen werden entfernt. Nichts wird gesendet, bevor du auf Senden tippst."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Envía a Mike por correo un zip con los registros de Pocket XR y los detalles del seguimiento de cabeza, con tu versión de la app, iPhone o iPad, versión de iOS y gafas. Se quitan los correos, la cuenta, los nombres de Wi-Fi y las direcciones IP. No se envía nada hasta que tocas Enviar."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Envoie à Mike par e-mail un zip des journaux de Pocket XR et des détails du suivi de la tête, avec la version de l’app, l’iPhone ou l’iPad, la version d’iOS et les lunettes. Les e-mails, le compte, les noms Wi-Fi et les adresses IP sont retirés. Rien ne part tant que vous n’avez pas touché Envoyer."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invia a Mike per email un unico zip con i log di Pocket XR e i dettagli del tracciamento della testa, con versione dell’app, iPhone o iPad, versione di iOS e occhiali. Email, account, nomi delle reti Wi-Fi e indirizzi IP vengono rimossi. Non parte nulla finché non tocchi Invia."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pocket XR のログとヘッドトラッキングの詳細を 1 つの zip にして、アプリのバージョン、iPhone または iPad、iOS のバージョン、グラスの情報とともに Mike にメールで送ります。メールアドレス、アカウント、Wi-Fi 名、IP アドレスは取り除かれます。送信をタップするまで何も送られません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pocket XR 로그와 헤드 트래킹 세부 정보를 압축 파일 하나로 묶어 앱 버전, iPhone 또는 iPad, iOS 버전, 글래스 정보와 함께 Mike에게 이메일로 보내요. 이메일 주소, 계정, Wi-Fi 이름, IP 주소는 빠져요. 보내기를 탭하기 전에는 아무것도 전송되지 않아요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Envia por e-mail ao Mike um zip com os registros do Pocket XR e os detalhes do rastreamento de cabeça, com a versão do app, o iPhone ou iPad, a versão do iOS e os óculos. E-mails, conta, nomes de redes Wi-Fi e endereços IP são removidos. Nada é enviado até você tocar em enviar."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отправляет Майку по почте один zip с журналами Pocket XR и сведениями об отслеживании головы, с версией приложения, iPhone или iPad, версией iOS и очками. Адреса почты, аккаунт, имена сетей Wi-Fi и IP-адреса удаляются. Ничего не уходит, пока вы не нажмёте «Отправить»."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通过电子邮件向 Mike 发送一个 zip 文件，包含 Pocket XR 的日志和头部追踪详细信息，以及你的应用版本、iPhone 或 iPad、iOS 版本和眼镜型号。电子邮件地址、帐号、Wi-Fi 名称以及 IP 地址都会被去除。在你点按发送之前不会发出任何内容。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "以電子郵件寄給 Mike 一個 zip 檔，內含 Pocket XR 的記錄和頭部追蹤詳細資訊，以及你的應用程式版本、iPhone 或 iPad、iOS 版本和眼鏡型號。電子郵件地址、帳戶、Wi-Fi 名稱以及 IP 位址都會移除。在你輕觸傳送之前，不會寄出任何資料。"
+          }
+        }
+      }
+    },
+    "The logs are on their way to Mike.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Logs sind unterwegs zu Mike."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los registros van de camino a Mike."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les journaux sont en route vers Mike."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I log stanno arrivando a Mike."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ログを Mike に送信しました。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "로그를 Mike에게 보냈어요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os registros estão a caminho do Mike."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Журналы отправлены Майку."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "日志已发送给 Mike。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記錄已寄給 Mike。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
