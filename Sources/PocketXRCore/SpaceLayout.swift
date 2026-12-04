@@ -351,3 +351,21 @@ public enum SpaceMath {
         return shift * rotation(head.conjugate)
     }
 }
+
+extension SpaceLayout {
+    /// The launcher's usual width, degrees.
+    public static let launcherDefaultWidthDeg = 34.0
+    /// How much of the view the launcher may fill each way.
+    public static let launcherViewShare = 0.9
+
+    /// Android 1.6.34: the launcher fits the glasses' view (the VITURE Luma's is 44 by 26 degrees), so none of its rows
+    /// is cut off: its usual width, or less where the view is smaller. [aspect] is its width over its height.
+    public static func launcherWidthDeg(viewWidthDeg: Double, viewHeightDeg: Double, aspect: Double) -> Double {
+        guard viewWidthDeg > 0, viewHeightDeg > 0, aspect > 0 else { return launcherDefaultWidthDeg }
+        let byWidth = viewWidthDeg * launcherViewShare
+        // The height in degrees for a width, the same way windows are sized.
+        var w = min(launcherDefaultWidthDeg, byWidth)
+        while w > 10, heightDeg(widthDeg: w, aspect: aspect) > viewHeightDeg * launcherViewShare { w -= 0.5 }
+        return w
+    }
+}

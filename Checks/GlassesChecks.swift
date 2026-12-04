@@ -243,6 +243,10 @@ private func steadyChecks() {
 
     // Ultrawide leaving by itself (SteadyReplugTest; seconds here).
     check(SteadyPlan.dropped(nowS: 100, lastDropS: nil, linkOpenedS: 98) == .replug, "off just after a new link is a re-plug")
+    // Android 1.6.29: a 1S comes back without Ultrawide 30 to 125 s after it was turned on: a restart loop.
+    check(SteadyPlan.replugLoop(nowS: 1125, lastPutBackS: 1000), "back without Ultrawide 125 s after turning it on is the loop")
+    check(!SteadyPlan.replugLoop(nowS: 1200, lastPutBackS: 1000), "200 s after is not")
+    check(!SteadyPlan.replugLoop(nowS: 1010, lastPutBackS: nil), "nor with no turn on to blame")
     check(SteadyPlan.dropped(nowS: 100, lastDropS: 95, linkOpenedS: 99) == .replug, "even with a drop moments ago")
     let old: Double = 100 - SteadyPlan.replugS - 0.001
     check(SteadyPlan.dropped(nowS: 100, lastDropS: nil, linkOpenedS: old) == .backIn, "on an old link it is the button: back in once")

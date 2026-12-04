@@ -232,7 +232,7 @@ public final class HeadPose: @unchecked Sendable {
     }
 
     /// Recentres: the head's heading becomes forward, the view turned `yawDeg` left so the middle of the screens is
-    /// ahead; with `followTilt` and the head more than 15 degrees up or down, the screens also come to that pitch.
+    /// ahead; with `followTilt` the screens also come to the head's pitch (Android 1.6.28).
     /// Takes effect with the glasses' next sample; Smooth Follow and Head scroll start again from there.
     public func recentre(yawDeg: Double, followTilt: Bool) {
         fusion.recentre(yawDeg: yawDeg, followTilt: followTilt)

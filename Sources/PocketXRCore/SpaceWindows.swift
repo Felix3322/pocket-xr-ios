@@ -133,19 +133,25 @@ public struct SpaceWindows: Codable, Equatable, Sendable {
     /// A PC screen's picture area, points (16:9 at the usual stream size's shape).
     public static let pcWidth = 1600.0
     public static let pcHeight = 900.0
-    /// At most three PC screens, as on the other platforms: one host instance each.
-    public static let pcScreens = 3
+    /// At most six PC screens, as on Android since 1.6.20: one host instance each.
+    public static let pcScreens = 6
     /// Two windows' facing edges closer than this snap together, degrees.
     public static let snapDeg = 3.0
     /// Pushing and pulling change the distance by this factor a step.
     public static let pushStep = 1.15
-    /// The most windows open at once (each web window is a whole browser page in memory).
-    public static let maxWindows = 8
+    /// The most windows open at once (each web window is a whole browser page in memory). Android 1.6.20 made it a
+    /// setting, Windows in the Space, 6 to 12; the app sets it from SpaceSettings.windowLimit.
+    public static var maxWindows = 8
+    public static let windowLimitRange = 6...12
 
     public var windows: [SpaceWindow] = []
     public var focused: UUID?
     /// Lock screens: nothing moves or resizes; clicks, scrolls and typing still reach the windows.
     public var locked = false
+    /// Windows that take no presses for now (Immersive's faded ones); not saved.
+    public var hidden: Set<UUID> = []
+
+    enum CodingKeys: String, CodingKey { case windows, focused, locked }
 
     public init() {}
 
@@ -157,10 +163,11 @@ public struct SpaceWindows: Codable, Equatable, Sendable {
     /// side with more room. Becomes the focused one. Nil when [maxWindows] are open.
     @discardableResult
     public mutating func open(_ kind: SpaceWindowKind, title: String, layoutWidth: Double, layoutHeight: Double,
-                              widthDeg: Double = SpaceLayout.defaultWidthDeg, at aim: SpaceAim) -> SpaceWindow? {
+                              widthDeg: Double = SpaceLayout.defaultWidthDeg, distance: Double = SpaceLayout.defaultDistance,
+                              at aim: SpaceAim) -> SpaceWindow? {
         guard windows.count < Self.maxWindows else { return nil }
         var w = SpaceWindow(kind: kind, title: title, yawDeg: aim.yawDeg, pitchDeg: clampPitch(aim.pitchDeg), widthDeg: widthDeg,
-                            layoutWidth: layoutWidth, layoutHeight: layoutHeight)
+                            distance: distance, layoutWidth: layoutWidth, layoutHeight: layoutHeight)
         var tries = 0
         while let other = overlapping(w), tries < Self.maxWindows {
             let right = other.yawDeg - (other.widthDeg + w.widthDeg) / 2 - SpaceLayout.gapDeg
@@ -351,11 +358,19 @@ public struct SpaceWindows: Codable, Equatable, Sendable {
         }
     }
 
+    /// Android 1.6.53: with the launcher open, windows nearer than it fade out, so they never cover its apps, and the
+    /// pointer goes through them to the launcher.
+    public var faded: Set<UUID> {
+        guard let l = windows.first(where: { $0.kind == .launcher }) else { return [] }
+        return Set(windows.filter { $0.kind != .launcher && $0.distance < l.distance - 0.01 }.map { $0.id })
+    }
+
     /// The window under [aim] and where on it, nearest first where windows overlap.
     public func hit(_ aim: SpaceAim) -> SpaceHit? {
         let d = aim.direction
         var best: SpaceHit?
-        for w in windows {
+        let gone = faded.union(hidden)
+        for w in windows where !gone.contains(w.id) {
             guard let h = PanelCurve.intersect(w.placement, direction: d), abs(h.x) <= 0.5, abs(h.y) <= 0.5 else { continue }
             if h.t < (best?.distance ?? .infinity) {
                 best = SpaceHit(id: w.id, u: h.x + 0.5, v: 0.5 - h.y, distance: h.t)

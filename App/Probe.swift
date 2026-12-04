@@ -30,12 +30,28 @@ struct ProbeState: Codable, Equatable {
 enum GlassesChoice {
     static let key = "setup.glasses"
     static let pickedKey = "setup.glasses.picked"
+    /// The setup check's picks that use the One family's axes. 0.2.0 (Android 1.6.24): the One Pro and One Pro+ are
+    /// picks of their own, as their sensor sits tilted in the frame.
+    static let oneFamily: Set<String> = ["one", "onepro", "oneproplus"]
 
-    static var axes: HeadFusion.Axes { UserDefaults.standard.string(forKey: key) == "one" ? .one : .aura }
+    static var model: String { UserDefaults.standard.string(forKey: key) ?? "aura" }
+    static var axes: HeadFusion.Axes { oneFamily.contains(model) ? .one : .aura }
     static var picked: Bool { UserDefaults.standard.bool(forKey: pickedKey) }
 
-    static func save(_ a: HeadFusion.Axes, picked: Bool) {
-        UserDefaults.standard.set(a == .one ? "one" : "aura", forKey: key)
+    /// Android 1.6.24's GlassesModel.defaultMountPitchDeg: the sensor's usual tilt in the frame, degrees. The One Pro's
+    /// is a tester's saved level (thejoeba, issue 30), the One Pro+'s the middle of its tester's readings.
+    static func mountPitchDeg(_ m: String) -> Double {
+        switch m {
+        case "onepro": return -30.44
+        case "oneproplus": return -40
+        default: return 0
+        }
+    }
+
+    /// [model]: the setup check's pick; without it the One family's axes keep a One Pro or One Pro+ pick as it is.
+    static func save(_ a: HeadFusion.Axes, picked: Bool, model m: String? = nil) {
+        let value = m ?? (a == .one ? (oneFamily.contains(model) ? model : "one") : "aura")
+        UserDefaults.standard.set(value, forKey: key)
         if picked { UserDefaults.standard.set(true, forKey: pickedKey) }
     }
 }
@@ -52,7 +68,8 @@ final class Probe: @unchecked Sendable {
     private var state = ProbeState(axesOne: GlassesChoice.axes == .one)
     private var started = false
     private var axes: HeadFusion.Axes = GlassesChoice.axes
-    private var fusion = HeadFusion(axes: GlassesChoice.axes)
+    private var mountDeg = GlassesChoice.mountPitchDeg(GlassesChoice.model)
+    private var fusion = HeadFusion(axes: GlassesChoice.axes, mountPitchDeg: GlassesChoice.mountPitchDeg(GlassesChoice.model))
     /// The drawing pose: prediction to the frame's light, draw smoothing, the Still lock, Smooth Follow (the same
     /// chain as on the Mac and Steam Deck, PocketXRCore's HeadPose).
     private lazy var pose = HeadPose(fusion: fusion)
@@ -73,14 +90,25 @@ final class Probe: @unchecked Sendable {
         return f.view()
     }
 
-    /// [picked]: the user chose them (the axes switch or the setup check), so gravity no longer decides.
-    func setAxes(_ a: HeadFusion.Axes, picked: Bool) {
-        GlassesChoice.save(a, picked: picked)
+    /// The last recentre's tilt (Android 1.6.41): the wallpaper is drawn with it taken back off, so it stays level.
+    func recentreTilt() -> Quat {
         lock.lock()
+        let f = fusion
+        lock.unlock()
+        return f.recentreTilt
+    }
+
+    /// [picked]: the user chose them (the axes switch or the setup check), so gravity no longer decides.
+    func setAxes(_ a: HeadFusion.Axes, picked: Bool, model: String? = nil) {
+        GlassesChoice.save(a, picked: picked, model: model)
+        let mount = GlassesChoice.mountPitchDeg(GlassesChoice.model)
+        lock.lock()
+        let mountChanged = mount != mountDeg
         let changed = axes != a
         axes = a
-        if changed {
-            fusion = HeadFusion(axes: a)
+        mountDeg = mount
+        if changed || mountChanged {
+            fusion = HeadFusion(axes: a, mountPitchDeg: mount)
             pose = HeadPose(fusion: fusion)
             state.yawMinDeg = 0
             state.yawMaxDeg = 0
@@ -89,6 +117,7 @@ final class Probe: @unchecked Sendable {
         let s = state
         lock.unlock()
         DispatchQueue.main.async { [weak self] in self?.onChange?(s) }
+        if mountChanged { AppLog.line("probe: the sensor's tilt in the frame is \(mount) deg (\(GlassesChoice.model))") }
         guard changed else { return }
         AppLog.line("probe: sensor axes set to \(a == .aura ? "Aura" : "One family")\(picked ? " (picked)" : "")")
         DispatchQueue.main.async { MainActor.assumeIsolated { GlassesControl.shared.use(one: a == .one) } }
@@ -99,11 +128,11 @@ final class Probe: @unchecked Sendable {
         return axes
     }
 
-    func recentre() {
+    func recentre(followTilt: Bool = true) {
         lock.lock()
         let p = pose
         lock.unlock()
-        p.recentre(yawDeg: 0, followTilt: true)
+        p.recentre(yawDeg: 0, followTilt: followTilt)
     }
 
     /// The pose to draw the next frame with, from HeadPose.
@@ -208,6 +237,7 @@ final class Probe: @unchecked Sendable {
             lock.unlock()
             for s in samples {
                 f.report(s, arrived: now)
+                TapReader.shared.feed(s)
                 guess.add(s)
             }
             if !known && guess.done {

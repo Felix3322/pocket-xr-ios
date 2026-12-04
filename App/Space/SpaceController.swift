@@ -58,6 +58,52 @@ final class SpaceController: ObservableObject {
         for w in space.windows { makeHost(w) }
         view.sync(hosts: hosts)
         if space.windows.isEmpty { openLauncher() }
+        TapReader.shared.onTaps = { [weak self] n in self?.glassesTapped(n) }
+        applyTracking()
+    }
+
+    /// Settings that live outside the controller: taps, the window limit and the wallpaper.
+    private func applyTracking() {
+        tracking = tracking.clamped
+        TapReader.shared.setSensitivity(tracking.tapSensitivity)
+        TapReader.shared.enabled = tracking.glassesTaps
+        SpaceWindows.maxWindows = tracking.windowLimit
+        WallpaperStore.shared.request(tracking.wallpaper)
+    }
+
+    /// The wallpaper (Android 1.6.37): `force` reads your picture again after a new one is chosen.
+    func setWallpaper(_ w: Wallpaper.Settings, force: Bool = false) {
+        tracking.wallpaper = Wallpaper.Settings(scene: w.scene, brightness: Wallpaper.brightness(w.brightness),
+                                                pictureDeg: Wallpaper.pictureDeg(w.pictureDeg))
+        WallpaperStore.shared.request(tracking.wallpaper, force: force)
+        changed()
+    }
+
+    // MARK: Taps on the glasses (Android 1.6.12, 1.6.17)
+
+    /// Two taps recentre, three open or close the launcher.
+    private func glassesTapped(_ n: Int) {
+        guard tracking.glassesTaps else { return }
+        AppLog.line("space: taps on the glasses: \(n), \(GlassesTaps.jobName(n))")
+        switch n {
+        case 2: recentre()
+        case 3:
+            if let w = space.windows.first(where: { $0.kind == .launcher }) { close(w.id) } else { openLauncher() }
+        default: break
+        }
+    }
+
+    func setGlassesTaps(_ on: Bool) {
+        tracking.glassesTaps = on
+        TapReader.shared.enabled = on
+        AppLog.line("space: taps on the glasses \(on ? "on" : "off")")
+        changed()
+    }
+
+    func setTapSensitivity(_ percent: Double) {
+        tracking.tapSensitivity = min(max(percent, GlassesTaps.sensitivityRange.lowerBound), GlassesTaps.sensitivityRange.upperBound)
+        TapReader.shared.setSensitivity(tracking.tapSensitivity)
+        changed()
     }
 
     // MARK: Where it is drawn
@@ -107,6 +153,10 @@ final class SpaceController: ObservableObject {
     /// Head tracking is drawing the Space: the glasses' sensor stream is up and tracking is switched on.
     var tracked: Bool { !steady && tracking.headTracking && Probe.shared.snapshot.link == .streaming }
 
+    /// The head for the wallpaper (Android 1.6.41): the recentre's tilt taken back off, so its horizon stays level with
+    /// the room's however straight ahead was set.
+    var wallpaperHead: Quat { tracked ? (Probe.shared.recentreTilt() * head).normalized : head }
+
     /// The view's direction (yaw, pitch).
     var viewAim: SpaceAim { SpaceAim.of(head.rotate(SIMD3(0, 0, -1))) }
 
@@ -126,6 +176,7 @@ final class SpaceController: ObservableObject {
             lookYawDeg = SpaceAim.wrap(lookYawDeg + over.yawDeg)
             lookPitchDeg = min(max(lookPitchDeg + over.pitchDeg, -60), 60)
         }
+        stepImmersive(now: now)
         hover = space.hit(pointer.aim)
         pointerDistance = hover?.distance ?? SpaceLayout.defaultDistance
         if pointerMoved, let h = hover, now - lastHoverSent > 0.05, let host = hosts[h.id] {
@@ -263,6 +314,90 @@ final class SpaceController: ObservableObject {
         changed()
     }
 
+    // MARK: Fit video and Immersive
+
+    /// Fit video's windows, and the shape each had before (Android 0.5.24).
+    private var fitBefore = [UUID: (widthDeg: Double, layoutWidth: Double, layoutHeight: Double)]()
+    private static let fitSitesKey = "fitVideo.sites"
+
+    /// Fit video on or off for a web window: 16:9 at its height with a phone's width of page, remembered for the site.
+    func fitVideo(_ id: UUID, on wanted: Bool? = nil, remember: Bool = true) {
+        guard !space.locked, let w = space.window(id), case .web(let url) = w.kind, let i = space.index(id) else { return }
+        let site = URL(string: url)?.host ?? url
+        let on = wanted ?? (fitBefore[id] == nil)
+        if on {
+            if fitBefore[id] == nil { fitBefore[id] = (w.widthDeg, w.layoutWidth, w.layoutHeight) }
+            let l = VideoFit.layout(barHeight: Double(WindowHost.barHeight))
+            space.windows[i].widthDeg = VideoFit.widthKeepingHeight(w, aspect: l.width / l.height)
+            space.windows[i].layoutWidth = l.width
+            space.windows[i].layoutHeight = l.height
+        } else {
+            let b = fitBefore[id] ?? (w.widthDeg, SpaceWindows.webWidth, SpaceWindows.webHeight)
+            fitBefore[id] = nil
+            space.windows[i].widthDeg = b.widthDeg
+            space.windows[i].layoutWidth = b.layoutWidth
+            space.windows[i].layoutHeight = b.layoutHeight
+        }
+        if let n = space.window(id), let host = hosts[id] {
+            host.bounds = CGRect(x: 0, y: 0, width: n.layoutWidth, height: n.layoutHeight)
+        }
+        if remember {
+            var sites = Set(UserDefaults.standard.stringArray(forKey: Self.fitSitesKey) ?? [])
+            if on { sites.insert(site) } else { sites.remove(site) }
+            UserDefaults.standard.set(Array(sites).sorted(), forKey: Self.fitSitesKey)
+            notice(L(on ? "Fit video: 16:9, phone layout" : "Fit video off"))
+        }
+        AppLog.line(String(format: "space: Fit video %@ for %@, the window %.1f degrees wide at %.0fx%.0f", on ? "on" : "off", site,
+                           space.windows[i].widthDeg, space.windows[i].layoutWidth, space.windows[i].layoutHeight))
+        changed()
+    }
+
+    /// A site Fit video was left on for opens fitted again.
+    private func fitIfRemembered(_ id: UUID) {
+        guard let w = space.window(id), case .web(let url) = w.kind, let site = URL(string: url)?.host,
+              (UserDefaults.standard.stringArray(forKey: Self.fitSitesKey) ?? []).contains(site) else { return }
+        fitVideo(id, on: true, remember: false)
+    }
+
+    /// Immersive (Android 0.5.37 to 1.6.63): the window a movie screen ahead, the others gone until pressed again.
+    private(set) var immersive = ImmersiveMode()
+
+    func toggleImmersive(_ id: UUID) {
+        let now = CACurrentMediaTime()
+        if immersive.active {
+            immersive.exit(now: now)
+            AppLog.line("space: Immersive off")
+            return
+        }
+        let (hx, hy) = view.halfFovDeg
+        guard immersive.enter(space.windows, heroId: id, gazeYawDeg: viewAim.yawDeg, viewWDeg: 2 * hx, viewHDeg: 2 * hy, now: now) else { return }
+        space.focus(id)
+        if let c = immersive.step(space.windows, now: now)?.windows.first(where: { $0.id == id }) {
+            AppLog.line(String(format: "space: Immersive on, the window %.1f degrees wide at %.1f m, %.0fx%.0f, in a %.1f by %.1f degree view",
+                               c.widthDeg, ImmersiveMode.cinemaDistance, c.layoutWidth, c.layoutHeight, 2 * hx, 2 * hy))
+        }
+    }
+
+    private func stepImmersive(now: Double) {
+        guard immersive.active else {
+            if !space.hidden.isEmpty { space.hidden = [] }
+            return
+        }
+        if let s = immersive.step(space.windows, now: now) {
+            for w in s.windows {
+                if let old = space.window(w.id), old.layoutWidth != w.layoutWidth || old.layoutHeight != w.layoutHeight, let host = hosts[w.id] {
+                    host.bounds = CGRect(x: 0, y: 0, width: w.layoutWidth, height: w.layoutHeight)
+                }
+            }
+            space.windows = s.windows
+            if s.done { changed() }
+        }
+        space.hidden = immersive.hidden(now: now)
+    }
+
+    /// How visible a window is under Immersive, 0 to 1.
+    func immersiveAlpha(_ id: UUID) -> Float { Float(immersive.alpha(id, now: CACurrentMediaTime())) }
+
     /// The focused web window, for the Control Center's This window row.
     var focusedWeb: SpaceWindow? {
         guard let id = lastWeb, let w = space.window(id), case .web = w.kind else { return nil }
@@ -282,6 +417,20 @@ final class SpaceController: ObservableObject {
 
     /// Steady mode on or off. With the glasses' control link (the Aura, the One family) the glasses are asked for
     /// Ultrawide and their Spatial Anchor; without it only the drawing changes.
+    /// A one line notice on the glasses.
+    func notice(_ text: String, seconds: Double = 4) { view.notice(text, seconds: seconds) }
+
+    /// Android 1.6.29: the glasses restart when Ultrawide is turned on, so Steady mode ended; it is forgotten too.
+    func steadyNotKept() {
+        guard steady else { return }
+        steady = false
+        view.steady = false
+        AppLog.line("space: Steady mode off and forgotten (the glasses restart in Ultrawide)")
+        notice(L(SteadyPlan.notKept), seconds: 12)
+        changed()
+        saveNow()
+    }
+
     func setSteady(_ on: Bool) {
         guard on != steady else { return }
         steady = on
@@ -327,6 +476,7 @@ final class SpaceController: ObservableObject {
         space = SpaceWindows()
         presets = s.presets
         if let t = s.tracking { tracking = t }
+        applyTracking()
         setReadability(s.readability ?? false)
         for w in s.space.windows where w.kind != .controlCenter {
             space.windows.append(w)
@@ -360,10 +510,16 @@ final class SpaceController: ObservableObject {
     }
 
     func recentre() {
-        if tracked { Probe.shared.recentre() }
+        if tracked { Probe.shared.recentre(followTilt: tracking.recentreFollowsTilt) }
         lookYawDeg = 0
         lookPitchDeg = 0
         pointer = SpacePointer()
+        // Android 1.6.29 and 1.6.33: an open launcher comes fully in front, where the recentre puts the view.
+        if let i = space.windows.firstIndex(where: { $0.kind == .launcher }) {
+            let w = space.windows[i]
+            space.move(w.id, dYawDeg: -w.yawDeg, dPitchDeg: -w.pitchDeg)
+            changed(save: false)
+        }
     }
 
     /// Turns the view so the focused window is in front when there is no head tracking.
@@ -381,7 +537,29 @@ final class SpaceController: ObservableObject {
     @discardableResult
     func openWeb(_ url: String) -> UUID? {
         let host = URL(string: url)?.host ?? "Web"
-        guard let w = space.open(.web(url: url), title: host, layoutWidth: SpaceWindows.webWidth, layoutHeight: SpaceWindows.webHeight, at: viewAim) else { return nil }
+        guard let w = space.open(.web(url: url), title: host, layoutWidth: SpaceWindows.webWidth, layoutHeight: SpaceWindows.webHeight,
+                                 widthDeg: newWidthDeg(SpaceLayout.defaultWidthDeg), distance: tracking.newWindowDistance, at: viewAim) else {
+            notice(String(format: L("The Space holds %d windows. Close one, or allow more in Settings."), SpaceWindows.maxWindows))
+            return nil
+        }
+        makeHost(w)
+        fitIfRemembered(w.id)
+        // 0.1.2: without head tracking the view turns to it (a new window can land beside the others, out of sight).
+        bringFocusedIntoView()
+        changed()
+        return w.id
+    }
+
+    /// Opens the next PC screen (up to six), in front.
+    @discardableResult
+    func openPcScreen() -> UUID? {
+        guard let slot = space.freePcSlot() else { return nil }
+        guard let w = space.open(.pcScreen(slot: slot), title: "PC screen \(slot + 1)", layoutWidth: SpaceWindows.pcWidth,
+                                 layoutHeight: SpaceWindows.pcHeight + Double(WindowHost.barHeight), widthDeg: newWidthDeg(44),
+                                 distance: tracking.newWindowDistance, at: viewAim) else {
+            notice(String(format: L("The Space holds %d windows. Close one, or allow more in Settings."), SpaceWindows.maxWindows))
+            return nil
+        }
         makeHost(w)
         // 0.1.2: without head tracking the view turns to it (a new window can land beside the others, out of sight).
         bringFocusedIntoView()
@@ -389,17 +567,32 @@ final class SpaceController: ObservableObject {
         return w.id
     }
 
-    /// Opens the next PC screen (up to three), in front.
-    @discardableResult
-    func openPcScreen() -> UUID? {
-        guard let slot = space.freePcSlot() else { return nil }
-        guard let w = space.open(.pcScreen(slot: slot), title: "PC screen \(slot + 1)", layoutWidth: SpaceWindows.pcWidth,
-                                 layoutHeight: SpaceWindows.pcHeight + Double(WindowHost.barHeight), widthDeg: 44, at: viewAim) else { return nil }
-        makeHost(w)
-        // 0.1.2: without head tracking the view turns to it (a new window can land beside the others, out of sight).
-        bringFocusedIntoView()
+    /// A new window's width: the usual one at the New window size setting (Android 1.6.61), kept inside the view.
+    private func newWidthDeg(_ usual: Double) -> Double {
+        min(max(usual * tracking.newWindowScale / 100, 8), 150)
+    }
+
+    /// Windows in the Space, 6 to 12 (Android 1.6.20).
+    func setWindowLimit(_ n: Int) {
+        tracking.windowLimit = n
+        tracking = tracking.clamped
+        SpaceWindows.maxWindows = tracking.windowLimit
+        AppLog.line("space: up to \(tracking.windowLimit) windows")
         changed()
-        return w.id
+    }
+
+    /// New windows' size (percent) and distance (metres), Android 1.6.61; nil leaves one as it is.
+    func setNewWindow(scale: Double? = nil, distance: Double? = nil) {
+        if let scale { tracking.newWindowScale = scale }
+        if let distance { tracking.newWindowDistance = distance }
+        tracking = tracking.clamped
+        changed()
+    }
+
+    /// Puts the new window size and distance back (the Menu's Reset on Android).
+    func resetNewWindow() {
+        let d = SpaceSettings()
+        setNewWindow(scale: d.newWindowScale, distance: d.newWindowDistance)
     }
 
     func setReadability(_ on: Bool) {
@@ -422,8 +615,13 @@ final class SpaceController: ObservableObject {
             changed(save: false)
             return w.id
         }
-        guard let w = space.open(.launcher, title: "Apps", layoutWidth: SpaceWindows.launcherWidth, layoutHeight: SpaceWindows.launcherHeight + Double(WindowHost.barHeight),
-                                 widthDeg: 34, at: viewAim) else { return nil }
+        let layoutHeight = SpaceWindows.launcherHeight + Double(WindowHost.barHeight)
+        let (halfX, halfY) = view.halfFovDeg
+        let widthDeg = SpaceLayout.launcherWidthDeg(viewWidthDeg: 2 * halfX, viewHeightDeg: 2 * halfY,
+                                                    aspect: SpaceWindows.launcherWidth / layoutHeight)
+        guard let w = space.open(.launcher, title: "Apps", layoutWidth: SpaceWindows.launcherWidth, layoutHeight: layoutHeight,
+                                 widthDeg: widthDeg, at: viewAim) else { return nil }
+        AppLog.line(String(format: "space: launcher %.1f deg wide, to fit a %.1f x %.1f deg view", widthDeg, 2 * halfX, 2 * halfY))
         makeHost(w)
         // 0.1.2: without head tracking the view turns to it (a new window can land beside the others, out of sight).
         bringFocusedIntoView()
@@ -451,6 +649,8 @@ final class SpaceController: ObservableObject {
     }
 
     func close(_ id: UUID) {
+        if immersive.heroId == id { immersive.exit(now: CACurrentMediaTime()) }
+        fitBefore[id] = nil
         (hosts[id]?.content as? PcScreenContent)?.close()
         space.close(id)
         hosts[id]?.removeFromSuperview()
@@ -484,7 +684,8 @@ final class SpaceController: ObservableObject {
 
     func savePreset() {
         var s = space
-        s.windows = s.windows.filter { $0.kind != .controlCenter }
+        // Immersive's windows are saved where they were before it (Android 1.6.63).
+        s.windows = immersive.home(s.windows).filter { $0.kind != .controlCenter }
         let name = "Layout \(presets.count + 1)"
         presets.insert(SavedLayout(name: name, space: s), at: 0)
         if presets.count > 6 { presets.removeLast() }
@@ -564,6 +765,8 @@ final class SpaceController: ObservableObject {
                 web.setDesktop(space.windows[i].desktop)
             }
         case "snap": space.snap(id)
+        case "fit": fitVideo(id)
+        case "immersive": toggleImmersive(id); return
         case "close": close(id); return
         default: break
         }

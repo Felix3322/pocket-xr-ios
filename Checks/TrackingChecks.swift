@@ -35,8 +35,8 @@ private final class TrackingRig {
     let host0: Double = 1000
 
     /// The head starts [pitchDeg] up.
-    init(pitchDeg: Double = 0) {
-        fusion = HeadFusion(axes: .aura)
+    init(pitchDeg: Double = 0, mountPitchDeg: Double = 0) {
+        fusion = HeadFusion(axes: .aura, mountPitchDeg: mountPitchDeg)
         pose = HeadPose(fusion: fusion)
         options = TrackingOptions(SpaceSettings())
         let p: Double = pitchDeg * trackingRad
@@ -84,6 +84,7 @@ func trackingChecks() {
     trackingChainStillChecks()
     trackingChainRecentreChecks()
     trackingChainFollowChecks()
+    trackingMountChecks()
     trackingChainHoldChecks()
     trackingDiagnosticsChecks()
 }
@@ -424,12 +425,62 @@ private func trackingChainRecentreChecks() {
     check(near(up.pose.yawPitchDeg.pitch, 0, 0.5), "so the screens come to where the head looks (\(up.pose.yawPitchDeg.pitch))")
     check(near(up.pose.yawPitchDeg.yaw, 0, 0.5), "and the heading is forward")
 
-    // Within 15 degrees of level the horizon is kept.
+    // Android 1.6.28: a small nod counts too, so the windows land where the head looks.
     let low = TrackingRig(pitchDeg: 10)
     low.run(2.5)
     low.pose.recentre(yawDeg: 0, followTilt: true)
     low.run(0.5)
-    check(low.fusion.recentrePitchDeg == 0 && near(low.pose.yawPitchDeg.pitch, 10, 0.5), "a head 10 deg up keeps the horizon")
+    check(near(low.fusion.recentrePitchDeg, 10, 0.5) && near(low.pose.yawPitchDeg.pitch, 0, 0.5), "a head 10 deg up takes that pitch (\(low.fusion.recentrePitchDeg))")
+
+    // Android 1.6.32: a head on a pillow, tipped back past straight up; the windows stay upright in front of it.
+    let back = TrackingRig(pitchDeg: 105)
+    back.run(2.5)
+    back.pose.recentre(yawDeg: 0, followTilt: true)
+    back.run(0.5)
+    let upInView = back.last.rotate(SIMD3<Double>(0, 1, 0))
+    let ahead = back.last.rotate(SIMD3<Double>(0, 0, -1))
+    check(back.fusion.recentreFlipped, "a head tipped back past straight up turns the straight ahead half a turn")
+    check(upInView.y > 0.95, "so the windows are upright in the view (up \(upInView))")
+    check(ahead.z < -0.95, "and straight ahead (forward \(ahead))")
+    let plain = TrackingRig(pitchDeg: 40)
+    plain.run(2.5)
+    plain.pose.recentre(yawDeg: 0, followTilt: true)
+    plain.run(0.5)
+    check(!plain.fusion.recentreFlipped, "a head 40 deg up is not turned")
+
+    // Android 1.6.41 (Crr66: the wallpaper's horizon tipped after a recentre looking 31.6 degrees down): with the
+    // recentre's tilt taken back off, the wallpaper's head is the real one against the level room.
+    let down = TrackingRig(pitchDeg: -31.6)
+    down.run(2.5)
+    down.pose.recentre(yawDeg: 0, followTilt: true)
+    down.run(0.5)
+    let wallHead = (down.fusion.recentreTilt * down.fusion.view()).normalized
+    let looks = wallHead.rotate(SIMD3<Double>(0, 0, -1))
+    check(near(asin(looks.y) / trackingRad, -31.6, 1), "the wallpaper sees the head 31.6 deg down, its horizon level (\(asin(looks.y) / trackingRad))")
+    check(near(down.fusion.view().rotate(SIMD3<Double>(0, 0, -1)).y, 0, 0.02), "while the windows sit straight ahead of it")
+}
+
+/// Android 1.6.24: a One Pro's sensor sits about 30 degrees pitched in the frame. With its mount, a level head reads
+/// level and a turn of the head stays a turn, not a roll.
+private func trackingMountChecks() {
+    let p = -30.44
+    // The IMU's gravity with the display level: up is (0, 1, tan p) in its axes, as the rig's head pitched -p.
+    let rig = TrackingRig(pitchDeg: -p, mountPitchDeg: p)
+    rig.run(2.5)
+    check(near(rig.pose.yawPitchDeg.pitch, 0, 0.5), "a level One Pro reads level with its mount (\(rig.pose.yawPitchDeg.pitch))")
+    rig.pose.recentre(yawDeg: 0, followTilt: true)
+    rig.run(0.5)
+    let r = p * trackingRad
+    rig.run(1.0, gyro: SIMD3<Double>(0, cos(r), sin(r)) * 0.5)
+    let up = rig.last.rotate(SIMD3<Double>(0, 1, 0))
+    check(up.y > 0.99 && abs(up.x) < 0.1, "a head turn stays a turn, no roll (up \(up))")
+    check(abs(rig.pose.yawPitchDeg.yaw) > 20, "and turns the view (\(rig.pose.yawPitchDeg.yaw))")
+    let bare = TrackingRig(pitchDeg: -p)
+    bare.run(2.5)
+    bare.pose.recentre(yawDeg: 0, followTilt: true) // the tilted sensor's pitch taken as straight ahead
+    bare.run(0.5)
+    bare.run(1.0, gyro: SIMD3<Double>(0, cos(r), sin(r)) * 0.5)
+    check(abs(bare.last.rotate(SIMD3<Double>(0, 1, 0)).x) > 0.1, "without the mount the same turn rolls the view")
 }
 
 private func trackingChainFollowChecks() {

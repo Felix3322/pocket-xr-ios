@@ -27,8 +27,11 @@ final class GlassesControl {
         let c = SettingsControl(glasses: glasses) { s in
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
+                    let ended = s.steadyNotKept > GlassesControl.shared.state.steadyNotKept
                     GlassesControl.shared.state = s
                     GlassesControl.shared.onState?(s)
+                    // Android 1.6.29: the glasses restart in Ultrawide, so Steady mode ended; the app forgets it too.
+                    if ended { SpaceController.shared.steadyNotKept() }
                 }
             }
         }

@@ -1,6 +1,22 @@
 import Foundation
 
 func pcScreenChecks() {
+    // Android 1.6.20, 1.6.14, 1.6.51, 1.6.52, 1.6.59: six PC screens, each its own size and screen, one host each.
+    check(SpaceWindows.pcScreens == 6, "six PC screens")
+    var six = SpaceWindows()
+    for _ in 0..<7 {
+        if let slot = six.freePcSlot() {
+            six.open(.pcScreen(slot: slot), title: "PC screen \(slot + 1)", layoutWidth: 1280, layoutHeight: 720, at: SpaceAim(yawDeg: 0, pitchDeg: 0))
+        }
+    }
+    check(six.freePcSlot() == nil && six.windows.count == 6, "the seventh PC screen waits for one to close")
+    check(PcScreenShape.fixed("window") == nil && PcScreenShape.fixed("nonsense") == nil, "Window follows the window's shape")
+    check(PcScreenShape.fixed("1920x1200")?.width == 1920 && PcScreenShape.fixed("1920x1200")?.height == 1200, "a fixed size")
+    check(PcScreenShape.sizes == ["window", "1920x1080", "1920x1200", "2560x1600"], "Android's four sizes")
+    check(PcScreenShape.sameHost("192.168.1.20", "192.168.1.20:47989"), "the usual port is the same host")
+    check(!PcScreenShape.sameHost("192.168.1.20:48989", "192.168.1.20:47989"), "a second Apollo instance is another")
+    check(PcScreenShape.isTailscale("100.101.5.9") && PcScreenShape.isTailscale("my-pc.tail1234.ts.net"), "Tailscale addresses")
+    check(!PcScreenShape.isTailscale("192.168.1.20") && !PcScreenShape.isTailscale("100.200.1.1"), "home addresses are not")
     // Wake-on-LAN: the MAC as the phone reads it (all zeros is none), and "Wake for network access" from pmset.
     check(WakeInfo.macText([0xA4, 0x83, 0xE7, 0x12, 0x34, 0x56]) == "a4:83:e7:12:34:56", "a MAC address as text")
     check(WakeInfo.macText([0, 0, 0, 0, 0, 0]) == nil && WakeInfo.macText([1, 2, 3]) == nil, "all zeros or short: none")

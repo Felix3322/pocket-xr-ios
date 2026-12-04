@@ -29,6 +29,7 @@ struct SettingsView: View {
     @State private var message = ""
     @State private var showTour = false
     @State private var showCheck = false
+    @State private var showGuide = false
 
     enum ImportKind { case settings, layouts }
 
@@ -40,6 +41,36 @@ struct SettingsView: View {
                     Toggle("Record the glasses", isOn: Binding(get: { space.recording }, set: { space.setRecording($0) }))
                     Toggle("Readability: larger text", isOn: Binding(get: { space.readability }, set: { space.setReadability($0) }))
                     Toggle("Head tracking", isOn: Binding(get: { space.tracking.headTracking }, set: { space.setHeadTracking($0) }))
+                    Stepper(String(format: L("Windows in the Space: %d"), space.tracking.windowLimit),
+                            value: Binding(get: { space.tracking.windowLimit }, set: { space.setWindowLimit($0) }),
+                            in: SpaceWindows.windowLimitRange)
+                }
+                Section {
+                    VStack(alignment: .leading) {
+                        Text(String(format: L("New windows size: %d %%"), Int(space.tracking.newWindowScale.rounded())))
+                        Slider(value: Binding(get: { space.tracking.newWindowScale }, set: { space.setNewWindow(scale: $0) }),
+                               in: SpaceSettings.newWindowScaleRange, step: 5)
+                    }
+                    VStack(alignment: .leading) {
+                        Text(String(format: L("New windows distance: %@ m"), String(format: "%.1f", space.tracking.newWindowDistance)))
+                        Slider(value: Binding(get: { space.tracking.newWindowDistance }, set: { space.setNewWindow(distance: $0) }),
+                               in: SpaceSettings.newWindowDistanceRange, step: 0.1)
+                    }
+                    Button("Reset") { space.resetNewWindow() }
+                }
+                WallpaperSection()
+                PcScreensSection()
+                Section {
+                    Toggle("Taps on the glasses", isOn: Binding(get: { space.tracking.glassesTaps }, set: { space.setGlassesTaps($0) }))
+                    if space.tracking.glassesTaps {
+                        VStack(alignment: .leading) {
+                            Text(String(format: L("Tap sensitivity %d %%"), Int(space.tracking.tapSensitivity.rounded())))
+                            Slider(value: Binding(get: { space.tracking.tapSensitivity }, set: { space.setTapSensitivity($0) }),
+                                   in: GlassesTaps.sensitivityRange, step: 5)
+                        }
+                    }
+                } footer: {
+                    Text("Tap the glasses' frame twice to recentre, three times to open or close the launcher. Not yet tried with glasses.")
                 }
                 Section("Glasses") {
                     Button("Glasses setup check") { showCheck = true }
@@ -47,6 +78,7 @@ struct SettingsView: View {
                 }
                 Section("Help and more") {
                     Button("Tour of Pocket XR") { showTour = true }
+                    Button("What the buttons do") { showGuide = true }
                     Button("Save settings to a file") { export(space.settingsFile(), name: "Pocket XR settings") }
                     Button("Restore settings from a file") { importing = .settings }
                     Button("Share layouts") { export(space.layoutsFile(), name: "Pocket XR layouts") }
@@ -81,6 +113,7 @@ struct SettingsView: View {
             }
         }
         .sheet(isPresented: $showTour) { TourView() }
+        .sheet(isPresented: $showGuide) { ButtonsGuideView() }
         .sheet(isPresented: $showCheck) { SetupCheckView().environmentObject(model) }
     }
 
@@ -105,7 +138,9 @@ struct SetupCheckView: View {
                 Section {
                     Picker("Your glasses", selection: Binding(get: { glasses }, set: { pick($0) })) {
                         Text("XREAL Aura").tag("aura")
-                        Text("XREAL One, One Pro, 1S").tag("one")
+                        Text("XREAL One or 1S").tag("one")
+                        Text("XREAL One Pro").tag("onepro")
+                        Text("XREAL One Pro+").tag("oneproplus")
                         Text("XREAL Air family").tag("air")
                         Text("VITURE Beast").tag("beast")
                         Text("Other glasses").tag("other")
@@ -129,8 +164,8 @@ struct SetupCheckView: View {
     /// 0.1.1: picking the Aura or the One sets the sensor axes too, and is kept.
     private func pick(_ g: String) {
         glasses = g
-        if g == "one" { Probe.shared.setAxes(.one, picked: true) }
-        if g == "aura" { Probe.shared.setAxes(.aura, picked: true) }
+        if GlassesChoice.oneFamily.contains(g) { Probe.shared.setAxes(.one, picked: true, model: g) }
+        if g == "aura" { Probe.shared.setAxes(.aura, picked: true, model: g) }
     }
 
     private var steps: [String] {
@@ -138,7 +173,7 @@ struct SetupCheckView: View {
         case "aura":
             return ["Nothing to set on the glasses: Pocket XR sets the Aura's display itself, when iOS lets it reach the glasses' USB link.",
                     "Head tracking needs that link. If the line above says no head tracking, use Steady mode: the glasses hold the picture."]
-        case "one":
+        case "one", "onepro", "oneproplus":
             return ["Press X on the glasses once and pick Follow mode, not Anchor.",
                     "Press X twice for the glasses' menu: Spatial Screen, Stabilizer, off.",
                     "Without head tracking on this iPhone, use Anchor mode instead and turn on Steady mode in Pocket XR: the glasses hold the picture."]

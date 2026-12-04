@@ -35,6 +35,12 @@ final class SpaceView: UIView {
     private let pointerRing = CALayer()
     private var hosts = [UUID: WindowHost]()
     private var order = [UUID]()
+    /// One line notices in the middle of the view (Android's GlassesNotice), kept inside the view on glasses with a
+    /// smaller one (Android 1.6.35).
+    private let noticeLabel = PaddedLabel()
+    private var noticeTimer: Timer?
+    /// What is behind the windows (Android 1.6.37), drawn first.
+    private let wallpaper = WallpaperLayer()
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -56,10 +62,43 @@ final class SpaceView: UIView {
         pointerLayer.bounds = CGRect(x: 0, y: 0, width: 8, height: 8)
         pointerLayer.cornerRadius = 4
         pointerLayer.backgroundColor = UIColor.white.cgColor
+        eye.layer.insertSublayer(wallpaper, at: 0)
         eye.layer.addSublayer(pointerRing)
         eye.layer.addSublayer(pointerLayer)
         pointerRing.zPosition = 1000
         pointerLayer.zPosition = 1001
+        noticeLabel.numberOfLines = 0
+        noticeLabel.textAlignment = .center
+        noticeLabel.textColor = .white
+        noticeLabel.font = .systemFont(ofSize: 26, weight: .semibold)
+        noticeLabel.backgroundColor = UIColor(red: 0.10, green: 0.11, blue: 0.14, alpha: 0.92)
+        noticeLabel.layer.cornerRadius = 18
+        noticeLabel.layer.masksToBounds = true
+        noticeLabel.layer.zPosition = 2000
+        noticeLabel.isHidden = true
+        eye.addSubview(noticeLabel)
+    }
+
+    /// Shows [text] in the middle of the view for [seconds].
+    func notice(_ text: String, seconds: Double = 4) {
+        noticeLabel.text = text
+        noticeLabel.isHidden = false
+        layoutNotice()
+        eye.bringSubviewToFront(noticeLabel)
+        noticeTimer?.invalidate()
+        noticeTimer = Timer.scheduledTimer(withTimeInterval: seconds, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated { self?.noticeLabel.isHidden = true }
+        }
+        AppLog.line("space: notice: \(text)")
+    }
+
+    private func layoutNotice() {
+        let b = eye.bounds
+        let maxW = min(b.width * 0.7, 900)
+        let fit = noticeLabel.sizeThatFits(CGSize(width: maxW, height: b.height * 0.5))
+        noticeLabel.bounds = CGRect(x: 0, y: 0, width: min(maxW, fit.width), height: min(b.height * 0.5, fit.height))
+        // A little below the middle, never past the view's middle 60 % (Android 1.6.35).
+        noticeLabel.center = CGPoint(x: b.midX, y: b.midY + b.height * 0.12)
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
@@ -70,6 +109,9 @@ final class SpaceView: UIView {
         if sbs != sideBySide { AppLog.line("space: \(sbs ? "side by side" : "one picture") at \(Int(bounds.width))x\(Int(bounds.height))") }
         sideBySide = sbs
         eye.frame = sbs ? CGRect(x: 0, y: 0, width: bounds.width / 2, height: bounds.height) : bounds
+        wallpaper.frame = eye.bounds
+        wallpaper.contentsScale = window?.screen.scale ?? 1
+        if !noticeLabel.isHidden { layoutNotice() }
         if let r = layer as? CAReplicatorLayer {
             r.instanceCount = sbs ? 2 : 1
             r.instanceTransform = CATransform3DMakeTranslation(bounds.width / 2, 0, 0)
@@ -138,9 +180,22 @@ final class SpaceView: UIView {
             for id in ids { if let h = hosts[id] { eye.bringSubviewToFront(h) } }
             order = ids
         }
+        let faded = SpaceController.shared.space.faded
         for w in sorted {
             guard let h = hosts[w.id] else { continue }
             h.isActiveWindow = w.id == focused
+            // Android 1.6.53: a window nearer than the open launcher fades out. Immersive fades the others itself.
+            let immersive = SpaceController.shared.immersive.active
+            let alpha: Float = faded.contains(w.id) ? 0 : (immersive ? SpaceController.shared.immersiveAlpha(w.id) : 1)
+            if immersive {
+                if h.layer.opacity != alpha { h.layer.opacity = alpha }
+            } else if h.layer.opacity != alpha {
+                CATransaction.begin()
+                CATransaction.setDisableActions(false)
+                CATransaction.setAnimationDuration(0.25)
+                h.layer.opacity = alpha
+                CATransaction.commit()
+            }
             let p = w.placement
             // Behind the head or nearly so: hidden (Core Animation cannot clip a layer crossing the eye).
             let mid = PanelCurve.point(p, x: 0, y: 0)
@@ -166,6 +221,8 @@ final class SpaceView: UIView {
                 m31: CGFloat(m.columns.2.x), m32: CGFloat(m.columns.2.y), m33: CGFloat(m.columns.2.z), m34: CGFloat(m.columns.2.w),
                 m41: CGFloat(m.columns.3.x), m42: CGFloat(m.columns.3.y), m43: CGFloat(m.columns.3.z), m44: CGFloat(m.columns.3.w))
         }
+        // The wallpaper: only the head's turn against the level room moves it (Android 1.6.41).
+        wallpaper.render(fovYDeg: fovYDeg, turn: SpaceController.shared.wallpaperHead)
         // The pointer, on the window it is over or at the default distance.
         let dir = pointer.direction * pointerDistance
         let q = pv * SIMD4<Float>(Float(dir.x), Float(dir.y), Float(dir.z), 1)
@@ -179,5 +236,17 @@ final class SpaceView: UIView {
             pointerRing.opacity = hovering ? 1 : 0.55
         }
         CATransaction.commit()
+    }
+}
+
+/// A label with room round its text, for notices.
+final class PaddedLabel: UILabel {
+    var inset = UIEdgeInsets(top: 16, left: 26, bottom: 16, right: 26)
+
+    override func drawText(in rect: CGRect) { super.drawText(in: rect.inset(by: inset)) }
+
+    override func sizeThatFits(_ size: CGSize) -> CGSize {
+        let inner = super.sizeThatFits(CGSize(width: size.width - inset.left - inset.right, height: size.height))
+        return CGSize(width: inner.width + inset.left + inset.right, height: inner.height + inset.top + inset.bottom)
     }
 }

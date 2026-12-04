@@ -8,5 +8,8 @@ Config/Info.plist
 Sources/CMoonlight1/
 Sources/CMoonlight2/
 Sources/CMoonlight3/
+Sources/CMoonlight4/
+Sources/CMoonlight5/
+Sources/CMoonlight6/
 mac-host/
 Native/alvr/AlvrClientCore.xcframework/

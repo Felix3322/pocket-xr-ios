@@ -1,6 +1,6 @@
 #!/bin/bash
-# Makes Sources/CMoonlight1, 2 and 3: Moonlight's stream core (Native/moonlight) three times over, every global
-# name given its own prefix (pxr1_, pxr2_, pxr3_), so three PC screens can stream at once in one iOS app.
+# Makes Sources/CMoonlight1 to 6: Moonlight's stream core (Native/moonlight) six times over, every global name given
+# its own prefix (pxr1_ to pxr6_), so six PC screens can stream at once in one iOS app (Android 1.6.20's six).
 # moonlight-common-c keeps its connection in process-wide globals; Android and Windows give each PC screen its own
 # process, which iOS does not allow.
 #
@@ -36,14 +36,15 @@ nm -gUj "$TMP"/*.o | grep -E '^_[A-Za-z_][A-Za-z0-9_]*$' | sed 's/^_//' | sort -
 echo "gen-moonlight: $(wc -l < "$TMP/symbols.txt" | tr -d ' ') global names to prefix"
 grep -qx 'pxr_api' "$TMP/symbols.txt" || { echo "gen-moonlight: pxr_api not found"; exit 1; }
 
-for i in 1 2 3; do
+COPIES=6
+for i in $(seq 1 $COPIES); do
     D="$ROOT/Sources/CMoonlight$i"
     rm -rf "$D"
     mkdir -p "$D/include" "$D/src"
     # Every header, and only the sources built.
     (cd "$N" && find "$MC" -name '*.h' -print0 | xargs -0 -I{} sh -c 'mkdir -p "$0/$(dirname "{}")" && cp "{}" "$0/{}"' "$D/src")
     {
-        echo "// Made by scripts/gen-moonlight.sh: this copy's names, so three copies live in one app."
+        echo "// Made by scripts/gen-moonlight.sh: this copy's names, so six copies live in one app."
         echo "#pragma once"
         while read -r sym; do echo "#define $sym pxr${i}_$sym"; done < "$TMP/symbols.txt"
     } > "$D/src/pxr_prefix.h"
@@ -52,10 +53,10 @@ for i in 1 2 3; do
         { echo '#include "pxr_prefix.h"'; cat "$N/$s"; } > "$D/src/$s"
     done
     cat > "$D/include/CMoonlight$i.h" <<EOF
-// Made by scripts/gen-moonlight.sh: Moonlight's stream core, copy $i of 3.
+// Made by scripts/gen-moonlight.sh: Moonlight's stream core, copy $i of $COPIES.
 #pragma once
 #include "pxr_api.h"
 const PXR_API* pxr${i}_pxr_api(void);
 EOF
 done
-echo "gen-moonlight: made Sources/CMoonlight1, 2 and 3"
+echo "gen-moonlight: made Sources/CMoonlight1 to $COPIES"

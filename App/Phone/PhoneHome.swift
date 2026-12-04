@@ -10,6 +10,8 @@ struct PhoneHome: View {
     @ObservedObject var pcVr = PcVrSession.shared
     @State private var showSettings = UserDefaults.standard.bool(forKey: "PXRShowSettings")
     @State private var showTour = !UserDefaults.standard.bool(forKey: "tour.seen") && !UserDefaults.standard.bool(forKey: "PXRDemo")
+    @State private var showGuide = false
+    @State private var pocket = false
 
     var body: some View {
         VStack(spacing: 10) {
@@ -19,6 +21,10 @@ struct PhoneHome: View {
                 Text(statusLine).font(.caption).foregroundStyle(.secondary)
                 if space.recording { Image(systemName: "record.circle.fill").foregroundStyle(.red).accessibilityLabel("Recording") }
                 if space.steady { Text("Steady").font(.caption.bold()).foregroundStyle(Color.accentColor) }
+                if space.onGlasses {
+                    Button { pocket = true } label: { Image(systemName: "iphone.slash") }
+                        .accessibilityLabel("Pocket mode")
+                }
                 Button { showSettings = true } label: { Image(systemName: "gearshape") }
                     .accessibilityLabel("Settings")
             }
@@ -58,6 +64,14 @@ struct PhoneHome: View {
         .preferredColorScheme(.dark)
         .sheet(isPresented: $showSettings) { SettingsView().environmentObject(model) }
         .sheet(isPresented: $showTour) { TourView() }
+        .sheet(isPresented: $showGuide) { ButtonsGuideView() }
+        .fullScreenCover(isPresented: $pocket) { PocketModeView() }
+        .onChange(of: space.onGlasses) { _, on in
+            // Android 1.6.38: the first time the trackpad is used with the Space up, it shows what each button does.
+            if on, !showTour, !UserDefaults.standard.bool(forKey: ButtonsGuideView.seenKey), !UserDefaults.standard.bool(forKey: "PXRDemo") {
+                showGuide = true
+            }
+        }
     }
 
     private var statusLine: String {
@@ -148,4 +162,47 @@ final class PhoneHostingController: UIHostingController<AnyView> {
         .keyboardLeftArrow: "ArrowLeft", .keyboardRightArrow: "ArrowRight", .keyboardPageUp: "PageUp",
         .keyboardPageDown: "PageDown",
     ]
+}
+
+/// What the trackpad and its buttons do (Android 1.6.38's trackpad guide): once, the first time the Space is on the
+/// glasses, and from Settings any time.
+struct ButtonsGuideView: View {
+    static let seenKey = "guide.buttons.seen"
+    @Environment(\.dismiss) private var dismiss
+
+    static let rows: [(symbol: String, title: String, text: String)] = [
+        ("hand.point.up.left", "Trackpad", "Slide to move the dot, tap to click"),
+        ("square.grid.2x2", "Apps", "Open or close the launcher: sites, search and PC screens"),
+        ("switch.2", "Control", "Open the Control Center: arrange, Steady mode, Record and layouts"),
+        ("keyboard", "Keyboard", "Type into the window"),
+        ("chevron.backward", "Back", "Back in the window you point at"),
+        ("scope", "Recentre", "Bring everything in front of you"),
+        ("arrow.up.and.down.and.arrow.left.and.right", "Move", "Drag to move the window. Tap to finish."),
+        ("arrow.up.left.and.arrow.down.right", "Resize", "Drag to resize the window. Tap to finish."),
+        ("square.3.layers.3d", "Depth", "Drag up to push the window back, down to pull it closer. Tap to finish."),
+        ("lock.open", "Lock", "Lock the windows in place"),
+        ("dot.radiowaves.up.forward", "Pointer", "Aim the phone to move the dot"),
+    ]
+
+    var body: some View {
+        NavigationStack {
+            List {
+                ForEach(Self.rows.indices, id: \.self) { i in
+                    let r = Self.rows[i]
+                    HStack(alignment: .top, spacing: 14) {
+                        Image(systemName: r.symbol).font(.title3).frame(width: 30).foregroundStyle(Color.accentColor)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(L(r.title)).font(.headline)
+                            Text(L(r.text)).font(.subheadline).foregroundStyle(.secondary)
+                        }
+                    }
+                    .padding(.vertical, 2)
+                }
+            }
+            .navigationTitle("What the buttons do")
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+        }
+        .preferredColorScheme(.dark)
+        .onDisappear { UserDefaults.standard.set(true, forKey: Self.seenKey) }
+    }
 }

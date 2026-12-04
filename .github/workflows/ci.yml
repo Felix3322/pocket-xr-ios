@@ -101,7 +101,10 @@ jobs:
           echo "$(date +%T) Simulator $UDID"
           echo "UDID=$UDID" >> "$GITHUB_ENV"
           open -a Simulator --args -CurrentDeviceUDID "$UDID" || true
-          xcrun simctl bootstatus "$UDID" -b
+          # -b can race a boot already under way ("Unable to boot device in current state: Booted", 4 Dec 2026): boot
+          # once, ignoring that, then wait for it.
+          xcrun simctl boot "$UDID" 2>/dev/null || true
+          xcrun simctl bootstatus "$UDID"
           echo "$(date +%T) booted"
           xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/PocketXR.app
           xcrun simctl launch --stdout="$PWD/app.log" --stderr="$PWD/app.log" "$UDID" com.hayeco.pocketxr.ios \

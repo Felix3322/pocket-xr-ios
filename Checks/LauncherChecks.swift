@@ -1,6 +1,7 @@
 import Foundation
 
 func launcherChecks() {
+    launcherFitChecks()
     // Search: case and accents do not matter; starts of names first, then starts of words, then anywhere.
     let names = ["App Store", "Books", "Café Notes", "Maps", "Notes", "Photo Booth", "Safari", "System Settings", "TextEdit"]
     check(LauncherSearch.rank(name: "Safari", query: "SAF") == 0, "case does not matter")
@@ -88,4 +89,15 @@ func launcherChecks() {
     let some = LauncherPins.defaults { mac.contains($0) }
     check(some == ["/Applications/Safari.app", "/System/Applications/Mail.app", "/System/Applications/Maps.app", "/System/Applications/Utilities/Terminal.app"], "those that exist, in order: \(some)")
     check(LauncherPins.defaults { _ in false }.isEmpty, "none there, none pinned")
+}
+
+/// Android 1.6.34: the launcher fits the glasses' view.
+private func launcherFitChecks() {
+    let aspect = 960.0 / 656.0
+    let aura = SpaceLayout.launcherWidthDeg(viewWidthDeg: 46, viewHeightDeg: 26, aspect: aspect)
+    check(SpaceLayout.heightDeg(widthDeg: aura, aspect: aspect) <= 26 * 0.9 + 0.01, "the launcher's height fits a 26 deg tall view (\(aura) deg wide)")
+    let big = SpaceLayout.launcherWidthDeg(viewWidthDeg: 90, viewHeightDeg: 60, aspect: aspect)
+    check(big == SpaceLayout.launcherDefaultWidthDeg, "a large view keeps the usual width")
+    let narrow = SpaceLayout.launcherWidthDeg(viewWidthDeg: 30, viewHeightDeg: 40, aspect: aspect)
+    check(narrow <= 27 + 0.01, "a narrow view narrows it (\(narrow))")
 }

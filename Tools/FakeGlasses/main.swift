@@ -48,13 +48,16 @@ while Date().timeIntervalSince(start) < seconds {
             batch += ImuFramer.encode(s)
         }
         let n = batch.withUnsafeBytes { send(client, $0.baseAddress, $0.count, 0) }
-        if n <= 0 { break }
+        if n <= 0 {
+            print("FakeGlasses: send gave \(n): \(String(cString: strerror(errno)))")
+            break
+        }
         sent += 10
         let due = t0.addingTimeInterval(Double(sent) / 1000)
         let wait = due.timeIntervalSinceNow
         if wait > 0 { usleep(useconds_t(wait * 1e6)) }
     }
     close(client)
-    print("FakeGlasses: client gone after \(sent) reports")
+    print("FakeGlasses: client gone after \(sent) reports, \(String(format: "%.1f", Date().timeIntervalSince(t0))) s")
 }
 close(server)
