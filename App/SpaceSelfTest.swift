@@ -248,7 +248,9 @@ enum SpaceSelfTest {
                 // PC screen 2 at the same time, when CI gives a second address.
                 let second = UserDefaults.standard.string(forKey: "PXRPcAddress2") != nil ? c.openPcScreen() : nil
                 let pc2 = second.flatMap { c.host($0)?.content as? PcScreenContent }
-                for _ in 0..<120 {
+                // Up to 2 minutes: on a busy CI runner the stand-in computer can send no video for its first 10 s, and the
+                // phone then connects again (4 Dec 2026, 23 frames in the first minute).
+                for _ in 0..<240 {
                     if pc.report().framesShown > 90 && (pc2 == nil || pc2!.report().framesShown > 90) { break }
                     await wait(0.5)
                 }
@@ -265,7 +267,7 @@ enum SpaceSelfTest {
                 if let web = c.space.windows.compactMap({ c.host($0.id)?.content as? WebContent }).first {
                     r.readabilityZoom = Double(web.web.pageZoom)
                 }
-                for _ in 0..<60 {
+                for _ in 0..<120 {
                     let now = pc.report()
                     if now.width < 1920 && now.framesShown > 10 { break }
                     await wait(0.5)

@@ -17,6 +17,7 @@ final class PhoneSceneDelegate: UIResponder, UIWindowSceneDelegate {
 /// The phone's screen in phase 0: what iOS reports about the glasses and their USB network, with a report to share.
 struct ProbeView: View {
     @EnvironmentObject var model: AppModel
+    @State private var logStatus = ""
 
     var body: some View {
         NavigationStack {
@@ -54,6 +55,12 @@ struct ProbeView: View {
                     Button("Recentre") { Probe.shared.recentre() }
                 }
                 Section {
+                    Button {
+                        SendLogs.shared.send(display: model.display, probe: model.probe) { logStatus = $0 }
+                    } label: {
+                        Label("Send logs to Mike", systemImage: "paperplane")
+                    }
+                    if !logStatus.isEmpty { Text(logStatus).font(.footnote).foregroundStyle(.secondary) }
                     ShareLink(item: Report.make(display: model.display, probe: model.probe).text) {
                         Label("Share report", systemImage: "square.and.arrow.up")
                     }
