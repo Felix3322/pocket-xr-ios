@@ -41,6 +41,13 @@ final class GlassesControl {
         self.one = one
         c.start()
         AppLog.line("glasses: control link started for the \(glasses.name)")
+        // 0.2.1 (Android 1.1.9, issue 31; the first iPhone report): the One's own Anchor mode turns the picture back a
+        // second time, so its setup steps show by themselves the first time a One family pair is found.
+        if GlassesSetup.showOnPlug(family: glasses.family, seen: UserDefaults.standard.bool(forKey: GlassesSetup.seenKey)),
+           !AppModel.shared.glassesSetupCard {
+            AppModel.shared.glassesSetupCard = true
+            AppLog.line("glasses: setup card shown on the phone (Follow mode, not Anchor; Stabilizer off)")
+        }
     }
 
     /// 0.1.1: the glasses turned out to be the other model (the axes switch, or gravity): the link starts again as it.

@@ -185,9 +185,8 @@ struct SetupCheckView: View {
             return ["Nothing to set on the glasses: Pocket XR sets the Aura's display itself, when iOS lets it reach the glasses' USB link.",
                     "Head tracking needs that link. If the line above says no head tracking, use Steady mode: the glasses hold the picture."]
         case "one", "onepro", "oneproplus":
-            return ["Press X on the glasses once and pick Follow mode, not Anchor.",
-                    "Press X twice for the glasses' menu: Spatial Screen, Stabilizer, off.",
-                    "Without head tracking on this iPhone, use Anchor mode instead and turn on Steady mode in Pocket XR: the glasses hold the picture."]
+            // 0.2.1: the same steps as the card the phone shows the first time a One is found, with Android's check.
+            return GlassesSetup.oneSteps + [GlassesSetup.oneCheck]
         case "air":
             return ["iOS does not let apps read the Air family's motion sensor, so there is no head tracking on iPhone.",
                     "The windows stay in front of you; drag the pointer to the edge of the view to look around."]

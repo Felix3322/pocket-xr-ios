@@ -26,6 +26,40 @@ func glassesChecks() {
     controlWireChecks()
     capabilityChecks()
     reportChecks()
+    setupChecks()
+}
+
+/// 0.2.1, ported from Pocket XR's Onboarding0119Test (Android 1.1.9, issue 31) after the first iPhone report: a One in
+/// its own Anchor mode moved the windows the wrong way at about twice the head's turn.
+private func setupChecks() {
+    // The One family's card shows the first time head tracking finds One glasses, and not once it was closed.
+    check(GlassesSetup.showOnPlug(family: .one, seen: false), "a One found for the first time shows the setup card")
+    check(!GlassesSetup.showOnPlug(family: .one, seen: true), "a closed setup card is not shown again")
+    // The Aura's settings are put right by the app, and other glasses have no head tracking over the network.
+    for f in [Glasses.Family.aura, .air, .viture, .other] {
+        check(!GlassesSetup.showOnPlug(family: f, seen: false), "no setup card for \(f.rawValue) glasses")
+    }
+    // What the card says: Follow mode, not Anchor; Stabilizer off; and how to tell Anchor mode by eye.
+    let card: String = (Array(GlassesSetup.oneSteps.prefix(2)) + [GlassesSetup.oneCheck]).joined(separator: " ")
+    check(card.contains("Follow mode, not Anchor"), "the card names Follow mode, not Anchor")
+    check(card.contains("Stabilizer"), "the card names Stabilizer")
+    check(GlassesSetup.oneCheck.contains("twice as far") && GlassesSetup.oneCheck.contains("Anchor mode"),
+          "the check says windows moving twice as far means Anchor mode")
+    // The settings check and the card keep the steps that already have translations word for word.
+    check(GlassesSetup.oneSteps[0] == "Press X on the glasses once and pick Follow mode, not Anchor.", "the first step is unchanged")
+    check(GlassesSetup.oneSteps[1] == "Press X twice for the glasses' menu: Spatial Screen, Stabilizer, off.", "the second step is unchanged")
+
+    // Lines logged with plog reach the app's log too (Send logs to Mike carries them).
+    final class Lines: @unchecked Sendable {
+        let lock = NSLock()
+        var got = [String]()
+    }
+    let lines = Lines()
+    let before = Log.shared.sink
+    Log.shared.sink = { l in lines.lock.lock(); lines.got.append(l); lines.lock.unlock() }
+    plog("settings: check line")
+    Log.shared.sink = before
+    check(lines.got == ["settings: check line"], "a plog line is handed to the sink as it is")
 }
 
 private func airChecks() {

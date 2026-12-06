@@ -29,6 +29,9 @@ struct PhoneHome: View {
                     .accessibilityLabel("Settings")
             }
             .padding(.horizontal, 4)
+            if model.glassesSetupCard {
+                setupCard
+            }
             if pcVr.active {
                 VStack(spacing: 10) {
                     Label("PC VR", systemImage: "gamecontroller.fill").font(.headline)
@@ -78,6 +81,25 @@ struct PhoneHome: View {
         let p = model.probe
         if p.link == .streaming { return String(format: L("Head tracking %@ Hz"), "\(Int(p.imuRateHz))") }
         return L(model.display.connected ? "Glasses connected, no head tracking" : "No glasses")
+    }
+
+    /// 0.2.1 (Android 1.1.9's glasses setup page): the One family's steps, on the phone the first time a One is found.
+    /// A card in the page, not a sheet, so it never fights the tour or the buttons guide for the screen.
+    private var setupCard: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Label(L(GlassesSetup.cardTitle), systemImage: "eyeglasses").font(.subheadline.bold())
+            ForEach(GlassesSetup.oneSteps.prefix(2), id: \.self) { Text(L($0)).font(.footnote) }
+            Text(L(GlassesSetup.oneCheck)).font(.footnote).foregroundStyle(.secondary)
+            Button(L("Got it")) {
+                UserDefaults.standard.set(true, forKey: GlassesSetup.seenKey)
+                model.glassesSetupCard = false
+                AppLog.line("glasses: setup card closed")
+            }
+            .buttonStyle(.borderedProminent)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(12)
+        .background(Color.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
     }
 
     private var modeHint: String {
