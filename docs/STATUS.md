@@ -174,6 +174,16 @@ builds for devices and runs in the Simulator (CI run 47390915675). Uploaded to A
 - Six PC screens at once: iOS runs all six in one process, so memory and decoder limits are untested.
 - Fit video on real sites.
 
+## 0.2.1: the first iPhone report (6 Dec 2026)
+
+- The One family's setup steps (Follow mode, not Anchor; Stabilizer off; the "twice as far" check) show as a card on
+  the phone the first time head tracking finds a One, until closed. From Android 1.1.9 (issue 31). Android's duty
+  based Anchor card is not ported: this repo refuses the duty read (10065).
+- Send logs to Mike carries the control link and glasses settings lines, and on each new link what the glasses said
+  (3D, Spatial Anchor, Ultrawide; on the One also the space mode, 10421, read only).
+
+Checked in CI only. Not yet tried on a device.
+
 ## Only a real device can prove
 
 - That a USB-C iPhone or iPad shows Pocket XR's own picture on the glasses (rather than mirroring), at what size
