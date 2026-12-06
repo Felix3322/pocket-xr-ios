@@ -17,6 +17,9 @@ public final class Log: @unchecked Sendable {
     }()
     /// Also print each line (the --imu-test run and debugging from Terminal).
     public var echo = false
+    /// 0.2.1: also hands each line to the app's own log. On iOS the glasses' control link and settings lines went only
+    /// to Library/Logs, which Send logs to Mike leaves out, so the first iPhone report (6 Dec 2026) had none of them.
+    public var sink: (@Sendable (String) -> Void)?
 
     init() {
         #if os(macOS)
@@ -42,10 +45,14 @@ public final class Log: @unchecked Sendable {
 
     public func callAsFunction(_ line: String) {
         let text = "\(stamp.string(from: Date())) \(line)\n"
-        lock.lock(); defer { lock.unlock() }
+        lock.lock()
         if echo { FileHandle.standardError.write(Data(text.utf8)) }
         handle?.write(Data(text.utf8))
         if let size = try? handle?.offset(), size > maxBytes { rotate() }
+        let to = sink
+        lock.unlock()
+        // Outside the lock, so the receiver may log again.
+        to?(line)
     }
 
     private func rotate() {

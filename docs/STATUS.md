@@ -18,6 +18,20 @@ an empty black view: a new window lands beside the open ones, and without head t
 it. 0.1.2 turns the view to every new window when there is no head tracking. Windows past the edge of the 1920x1080
 view are reached by pushing the pointer past the edge.
 
+## First iPhone (6 Dec 2026)
+
+A tester's iPhone (iPhone19,2, iOS 27.2.1) with an XREAL One, on TestFlight 0.2.0 (6), sent with Send logs to Mike:
+
+| Item | State |
+|---|---|
+| External display scene | **Works**: 1920x1200 at 60 fps, the One offering modes up to 2560x1600. |
+| The One's USB network | **Works**: en3 (169.254.2.10 to 169.254.2.1), about 2 s after the screen came up. |
+| Head tracking | **Streams** at 1,000 reports a second. Gravity read the One's axes and switched to them by itself ("gravity reads like the One family, not the Aura"): the 0.1.1 axes fix works on a device. |
+| Stay in place, glasses in their own Anchor mode | The windows moved the wrong way at about twice the head's turn, nodding and tilting too: the glasses hold the picture in the room and Pocket XR turns it back as well. The same as Android's issue 31. The setup check said to use Follow mode, but only if opened. 0.2.1 shows the One's steps on the phone by itself the first time a One is found. |
+| Glasses in their own Follow mode | The tester saw a lag, then a jump, until they took the glasses off and put them on again; after that it worked. Cause not yet known. The glasses' Stabilizer was not reported either way. |
+| Gyro bias | Not yet learnt when the report was made, after about 70 s of streaming (69,687 sensor reports) (two still seconds are needed). |
+| Control link | Started for the One. Its lines went to a log Send logs leaves out; 0.2.1 puts them in the sent log, with what the glasses said on each new link. |
+
 Before that, with no iPhone or iPad to test on (21 Nov 2026), everything is checked in CI on GitHub Actions
 (macos-26 runner, Xcode 26.3, iOS 26.4.1 Simulator): builds, the core's tests, and runs in the iOS Simulator.
 

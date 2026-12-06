@@ -1,3 +1,4 @@
+import PocketXRCore
 import UIKit
 
 // Pocket XR for iPhone and iPad, phase 0: a probe that shows a test picture on the glasses and reports what iOS lets
@@ -8,6 +9,9 @@ import UIKit
 final class AppDelegate: UIResponder, UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         AppLog.line("Pocket XR \(AppInfo.version) (\(AppInfo.build)) starting on \(UIDevice.current.model), iOS \(UIDevice.current.systemVersion)")
+        // 0.2.1: the glasses' control link and settings lines (PocketXRCore's plog) go into this log too, so Send logs
+        // to Mike carries them.
+        Log.shared.sink = { AppLog.line($0) }
         Probe.shared.start()
         PcCrypto.installGcm()
         UIDeviceName.name = UIDevice.current.name

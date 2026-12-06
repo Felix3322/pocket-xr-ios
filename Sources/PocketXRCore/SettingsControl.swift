@@ -234,7 +234,15 @@ public final class SettingsControl: @unchecked Sendable {
         followTriesUsed = 0
         sbsTriesUsed = 0
         sbsFirstAt = nil
-        read()
+        let st = read()
+        // 0.2.1: what the glasses said on a new link, so a report shows it (reads only; nothing is set here).
+        plog("settings: on the link: 3D \(Self.show(st.stereo)), Spatial Anchor \(Self.show(st.anchor)), Ultrawide \(Self.show(st.ultrawide))")
+        if glasses.family == .one {
+            // 0.2.1, read only: the space mode (10421), which reads 1 in follow on the Aura. What it reads on the One in
+            // the glasses' own Follow or Anchor mode is not yet known; logged so a tester's report can tell.
+            let mode: ControlWire.Answer? = l.get(ControlWire.spaceModeGet)
+            plog("settings: the One's space mode (10421, read only): \(mode.map { "result \($0.result), value \($0.flag)" } ?? "no answer")")
+        }
         jobsLock.lock(); let quitting = leaving; jobsLock.unlock()
         if queueApply && !quitting { enqueue(.apply) }
         return true

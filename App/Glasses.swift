@@ -40,6 +40,8 @@ final class AppModel: ObservableObject {
     @Published var sideBySide = false
     /// The glasses show the probe's test picture instead of the Space.
     @Published var testPicture = UserDefaults.standard.bool(forKey: "PXRTestPicture")
+    /// 0.2.1: the phone shows the One family's setup card (Follow mode, not Anchor; Stabilizer off) until it is closed.
+    @Published var glassesSetupCard = false
 
     private init() {
         Probe.shared.onChange = { [weak self] s in self?.probe = s }
